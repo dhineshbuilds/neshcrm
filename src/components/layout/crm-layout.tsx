@@ -25,7 +25,7 @@ export async function CrmLayout({
   const [currentWorkspace, workspaces, counts] = await Promise.all([
     getWorkspaceById(userId, workspaceId),
     getUserWorkspaces(userId),
-    getSidebarCounts(userId, workspaceId),
+    getSidebarCounts(workspaceId),
   ]);
 
   if (!currentWorkspace) {

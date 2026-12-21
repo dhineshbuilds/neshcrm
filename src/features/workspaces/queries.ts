@@ -1,8 +1,16 @@
-import { and, asc, count, eq } from "drizzle-orm";
+import { and, asc, count, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { b2bLeads, b2cLeads, workspaces } from "@/db/schema";
+import {
+  b2bLeads,
+  b2cLeads,
+  users,
+  workspaceMembers,
+  workspaces,
+} from "@/db/schema";
+import type { WorkspaceRole } from "@/config/constants";
 import type {
   WorkspaceItem,
+  WorkspaceMemberItem,
   WorkspaceSummary,
 } from "@/features/workspaces/types";
 
@@ -10,6 +18,26 @@ export async function getUserWorkspaces(
   userId: string
 ): Promise<WorkspaceSummary[]> {
   if (!db || !userId) return [];
+
+  const memberships = await db
+    .select({
+      workspaceId: workspaceMembers.workspaceId,
+      role: workspaceMembers.role,
+    })
+    .from(workspaceMembers)
+    .where(
+      and(
+        eq(workspaceMembers.userId, userId),
+        eq(workspaceMembers.status, "active")
+      )
+    );
+
+  const roleMap = new Map<number, WorkspaceRole>(
+    memberships.map((m) => [m.workspaceId, m.role as WorkspaceRole])
+  );
+  const wsIds = Array.from(roleMap.keys());
+
+  if (wsIds.length === 0) return [];
 
   const [wsRows, b2bCounts, b2cCounts] = await Promise.all([
     db
@@ -20,7 +48,7 @@ export async function getUserWorkspaces(
         createdAt: workspaces.createdAt,
       })
       .from(workspaces)
-      .where(eq(workspaces.userId, userId))
+      .where(inArray(workspaces.id, wsIds))
       .orderBy(asc(workspaces.id)),
     db
       .select({
@@ -28,7 +56,7 @@ export async function getUserWorkspaces(
         total: count(),
       })
       .from(b2bLeads)
-      .where(eq(b2bLeads.userId, userId))
+      .where(inArray(b2bLeads.workspaceId, wsIds))
       .groupBy(b2bLeads.workspaceId),
     db
       .select({
@@ -36,7 +64,7 @@ export async function getUserWorkspaces(
         total: count(),
       })
       .from(b2cLeads)
-      .where(eq(b2cLeads.userId, userId))
+      .where(inArray(b2cLeads.workspaceId, wsIds))
       .groupBy(b2cLeads.workspaceId),
   ]);
 
@@ -47,6 +75,7 @@ export async function getUserWorkspaces(
     id: w.id,
     name: w.name,
     slug: w.slug,
+    role: roleMap.get(w.id) ?? "viewer",
     createdAt: w.createdAt.toISOString(),
     b2bCount: b2bMap.get(w.id) ?? 0,
     b2cCount: b2cMap.get(w.id) ?? 0,
@@ -67,9 +96,18 @@ export async function getWorkspaceById(
       name: workspaces.name,
       slug: workspaces.slug,
       createdAt: workspaces.createdAt,
+      role: workspaceMembers.role,
     })
     .from(workspaces)
-    .where(and(eq(workspaces.id, workspaceId), eq(workspaces.userId, userId)))
+    .innerJoin(
+      workspaceMembers,
+      and(
+        eq(workspaceMembers.workspaceId, workspaces.id),
+        eq(workspaceMembers.userId, userId),
+        eq(workspaceMembers.status, "active")
+      )
+    )
+    .where(eq(workspaces.id, workspaceId))
     .limit(1);
 
   const w = rows[0];
@@ -79,6 +117,36 @@ export async function getWorkspaceById(
     id: w.id,
     name: w.name,
     slug: w.slug,
+    role: w.role as WorkspaceRole,
     createdAt: w.createdAt.toISOString(),
   };
+}
+
+export async function getWorkspaceMembers(
+  workspaceId: number
+): Promise<WorkspaceMemberItem[]> {
+  if (!db || !Number.isInteger(workspaceId) || workspaceId <= 0) return [];
+
+  const rows = await db
+    .select({
+      id: workspaceMembers.id,
+      userId: workspaceMembers.userId,
+      name: users.name,
+      email: workspaceMembers.email,
+      image: users.image,
+      role: workspaceMembers.role,
+      status: workspaceMembers.status,
+      createdAt: workspaceMembers.createdAt,
+    })
+    .from(workspaceMembers)
+    .leftJoin(users, eq(workspaceMembers.userId, users.id))
+    .where(eq(workspaceMembers.workspaceId, workspaceId))
+    .orderBy(asc(workspaceMembers.id));
+
+  return rows.map((r) => ({
+    ...r,
+    role: r.role as WorkspaceRole,
+    status: r.status === "active" ? "active" : "pending",
+    createdAt: r.createdAt.toISOString(),
+  }));
 }

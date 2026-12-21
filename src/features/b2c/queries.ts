@@ -1,6 +1,7 @@
-import { and, asc, eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { b2cLeads } from "@/db/schema";
+import { getWorkspaceRole } from "@/lib/workspace-access";
 import type { B2CRow } from "@/features/b2c/types";
 
 export async function getB2CContacts(
@@ -8,6 +9,9 @@ export async function getB2CContacts(
   workspaceId: number
 ): Promise<B2CRow[]> {
   if (!db || !userId || !workspaceId) return [];
+
+  const role = await getWorkspaceRole(userId, workspaceId);
+  if (!role) return [];
 
   return db
     .select({
@@ -25,8 +29,6 @@ export async function getB2CContacts(
       outreachStatus: b2cLeads.outreachStatus,
     })
     .from(b2cLeads)
-    .where(
-      and(eq(b2cLeads.userId, userId), eq(b2cLeads.workspaceId, workspaceId))
-    )
+    .where(eq(b2cLeads.workspaceId, workspaceId))
     .orderBy(asc(b2cLeads.id));
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { b2bLeads, b2cLeads } from "@/db/schema";
 import { auth } from "@/lib/auth";
@@ -43,21 +43,11 @@ export default async function WorkspaceDashboardPage({
         db
           .select()
           .from(b2bLeads)
-          .where(
-            and(
-              eq(b2bLeads.userId, userId),
-              eq(b2bLeads.workspaceId, workspaceId)
-            )
-          ),
+          .where(eq(b2bLeads.workspaceId, workspaceId)),
         db
           .select()
           .from(b2cLeads)
-          .where(
-            and(
-              eq(b2cLeads.userId, userId),
-              eq(b2cLeads.workspaceId, workspaceId)
-            )
-          ),
+          .where(eq(b2cLeads.workspaceId, workspaceId)),
       ])
     : [[], []];
 

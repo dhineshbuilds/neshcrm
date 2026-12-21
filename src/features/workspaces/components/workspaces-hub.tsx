@@ -14,6 +14,10 @@ import {
   FolderKanban,
 } from "lucide-react";
 import { NeshLogo } from "@/components/brand/nesh-logo";
+import {
+  WORKSPACE_ROLE_LABELS,
+  WORKSPACE_ROLE_STYLES,
+} from "@/config/constants";
 import { createWorkspace } from "@/features/workspaces/actions";
 import type { WorkspaceSummary } from "@/features/workspaces/types";
 
@@ -170,20 +174,30 @@ export function WorkspacesHub({
                     <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-gray-300 transition group-hover:translate-x-0.5 group-hover:text-[#4500A0]" />
                   </div>
 
-                  <div className="mt-5 flex items-center gap-4 border-t border-gray-100 pt-4 text-xs text-gray-600">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Building2 className="h-3.5 w-3.5 text-gray-400" />
-                      <strong className="font-semibold text-gray-900 tabular-nums">
-                        {ws.b2bCount}
-                      </strong>{" "}
-                      B2B
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <Users className="h-3.5 w-3.5 text-gray-400" />
-                      <strong className="font-semibold text-gray-900 tabular-nums">
-                        {ws.b2cCount}
-                      </strong>{" "}
-                      B2C
+                  <div className="mt-5 flex items-center justify-between gap-2 border-t border-gray-100 pt-4 text-xs text-gray-600">
+                    <div className="flex items-center gap-4">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Building2 className="h-3.5 w-3.5 text-gray-400" />
+                        <strong className="font-semibold text-gray-900 tabular-nums">
+                          {ws.b2bCount}
+                        </strong>{" "}
+                        B2B
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Users className="h-3.5 w-3.5 text-gray-400" />
+                        <strong className="font-semibold text-gray-900 tabular-nums">
+                          {ws.b2cCount}
+                        </strong>{" "}
+                        B2C
+                      </span>
+                    </div>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${
+                        WORKSPACE_ROLE_STYLES[ws.role] ??
+                        WORKSPACE_ROLE_STYLES.viewer
+                      }`}
+                    >
+                      {WORKSPACE_ROLE_LABELS[ws.role] ?? ws.role}
                     </span>
                   </div>
                 </div>

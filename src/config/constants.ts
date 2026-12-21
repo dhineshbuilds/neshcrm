@@ -54,3 +54,22 @@ export const B2C_OUTREACH_STYLES: Record<string, string> = {
   "Skipped (Typo)": "bg-amber-50 text-amber-700",
   "Not contacted": "bg-gray-100 text-gray-600",
 };
+
+export const WORKSPACE_ROLES = ["owner", "admin", "editor", "viewer"] as const;
+export type WorkspaceRole = (typeof WORKSPACE_ROLES)[number];
+
+export const INVITABLE_ROLES = ["admin", "editor", "viewer"] as const;
+
+export const WORKSPACE_ROLE_LABELS: Record<WorkspaceRole, string> = {
+  owner: "Owner",
+  admin: "Admin",
+  editor: "Editor",
+  viewer: "Viewer",
+};
+
+export const WORKSPACE_ROLE_STYLES: Record<string, string> = {
+  owner: "bg-[#F3ECFF] text-[#4500A0] ring-[#4500A0]/20",
+  admin: "bg-indigo-50 text-indigo-700 ring-indigo-200",
+  editor: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  viewer: "bg-gray-100 text-gray-600 ring-gray-200",
+};

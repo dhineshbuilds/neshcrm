@@ -1,6 +1,7 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { b2bLeads, b2bContacts, activities } from "@/db/schema";
+import { getWorkspaceRole } from "@/lib/workspace-access";
 import type {
   B2BContactItem,
   B2BConversationItem,
@@ -13,6 +14,9 @@ export async function getB2BOrganizations(
 ): Promise<B2BRow[]> {
   if (!db || !userId || !workspaceId) return [];
 
+  const role = await getWorkspaceRole(userId, workspaceId);
+  if (!role) return [];
+
   return db
     .select({
       id: b2bLeads.id,
@@ -22,9 +26,7 @@ export async function getB2BOrganizations(
       status: b2bLeads.status,
     })
     .from(b2bLeads)
-    .where(
-      and(eq(b2bLeads.userId, userId), eq(b2bLeads.workspaceId, workspaceId))
-    )
+    .where(eq(b2bLeads.workspaceId, workspaceId))
     .orderBy(asc(b2bLeads.id));
 }
 
@@ -39,6 +41,9 @@ export async function getB2BOrganizationDetail(
 } | null> {
   if (!db || !userId || !workspaceId) return null;
 
+  const role = await getWorkspaceRole(userId, workspaceId);
+  if (!role) return null;
+
   const orgRows = await db
     .select({
       id: b2bLeads.id,
@@ -48,13 +53,7 @@ export async function getB2BOrganizationDetail(
       status: b2bLeads.status,
     })
     .from(b2bLeads)
-    .where(
-      and(
-        eq(b2bLeads.id, leadId),
-        eq(b2bLeads.userId, userId),
-        eq(b2bLeads.workspaceId, workspaceId)
-      )
-    )
+    .where(and(eq(b2bLeads.id, leadId), eq(b2bLeads.workspaceId, workspaceId)))
     .limit(1);
 
   const org = orgRows[0];
@@ -87,7 +86,6 @@ export async function getB2BOrganizationDetail(
       .from(activities)
       .where(
         and(
-          eq(activities.userId, userId),
           eq(activities.workspaceId, workspaceId),
           eq(activities.entityType, "b2b"),
           eq(activities.entityId, leadId)

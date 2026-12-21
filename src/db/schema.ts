@@ -89,6 +89,32 @@ export const workspaces = pgTable(
   ]
 );
 
+export const workspaceMembers = pgTable(
+  "workspace_members",
+  {
+    id: serial("id").primaryKey(),
+    workspaceId: integer("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    role: text("role").default("viewer").notNull(), // "owner" | "admin" | "editor" | "viewer"
+    status: text("status").default("pending").notNull(), // "active" | "pending"
+    invitedBy: text("invited_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("workspace_members_workspace_id_idx").on(table.workspaceId),
+    index("workspace_members_user_id_idx").on(table.userId),
+    uniqueIndex("workspace_members_workspace_email_idx").on(
+      table.workspaceId,
+      table.email
+    ),
+  ]
+);
+
 // ── Workspace-Scoped CRM Tables ────────────────────────────────────────────────
 
 export const b2bLeads = pgTable(

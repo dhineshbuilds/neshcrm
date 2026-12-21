@@ -4,6 +4,7 @@ import { CalendarClock } from "lucide-react";
 import { db } from "@/db";
 import { b2bLeads, b2cLeads } from "@/db/schema";
 import { auth } from "@/lib/auth";
+import { getWorkspaceRole } from "@/lib/workspace-access";
 import { CrmLayout } from "@/components/layout/crm-layout";
 
 export default async function WorkspaceFollowupsPage({
@@ -23,6 +24,11 @@ export default async function WorkspaceFollowupsPage({
     notFound();
   }
 
+  const role = await getWorkspaceRole(userId, workspaceId);
+  if (!role) {
+    notFound();
+  }
+
   const [b2b, b2c] = db
     ? await Promise.all([
         db
@@ -35,7 +41,6 @@ export default async function WorkspaceFollowupsPage({
           .from(b2bLeads)
           .where(
             and(
-              eq(b2bLeads.userId, userId),
               eq(b2bLeads.workspaceId, workspaceId),
               isNotNull(b2bLeads.nextFollowupAt)
             )
@@ -51,7 +56,6 @@ export default async function WorkspaceFollowupsPage({
           .from(b2cLeads)
           .where(
             and(
-              eq(b2cLeads.userId, userId),
               eq(b2cLeads.workspaceId, workspaceId),
               isNotNull(b2cLeads.nextFollowupAt)
             )

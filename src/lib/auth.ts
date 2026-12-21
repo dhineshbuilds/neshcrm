@@ -1,13 +1,37 @@
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { accounts, sessions, users, verificationTokens } from "@/db/schema";
+import {
+  accounts,
+  sessions,
+  users,
+  verificationTokens,
+  workspaceMembers,
+} from "@/db/schema";
 
 const allowedEmails = (process.env.ALLOWED_EMAILS ?? "")
   .split(",")
   .map((email) => email.trim().toLowerCase())
   .filter(Boolean);
+
+async function activatePendingInvites(userId: string, email: string) {
+  if (!db || !userId || !email) return;
+
+  await db
+    .update(workspaceMembers)
+    .set({
+      userId,
+      status: "active",
+    })
+    .where(
+      and(
+        eq(workspaceMembers.email, email.toLowerCase()),
+        eq(workspaceMembers.status, "pending")
+      )
+    );
+}
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   trustHost: true,
@@ -38,11 +62,23 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       const email = user.email?.toLowerCase();
       return Boolean(email && allowedEmails.includes(email));
     },
-    session({ session, user, token }) {
+    async session({ session, user, token }) {
+      const userId =
+        user?.id ?? (typeof token?.sub === "string" ? token.sub : "");
       if (session.user) {
-        session.user.id = user?.id ?? (typeof token?.sub === "string" ? token.sub : "");
+        session.user.id = userId;
+      }
+      if (userId && session.user?.email) {
+        await activatePendingInvites(userId, session.user.email);
       }
       return session;
+    },
+  },
+  events: {
+    async signIn({ user }) {
+      if (user.id && user.email) {
+        await activatePendingInvites(user.id, user.email);
+      }
     },
   },
 });

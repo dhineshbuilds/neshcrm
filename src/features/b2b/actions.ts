@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { requireUserId } from "@/lib/auth";
-import { b2bLeads, b2bContacts, activities, workspaces } from "@/db/schema";
+import { EDIT_ROLES, requireWorkspaceRole } from "@/lib/workspace-access";
+import { b2bLeads, b2bContacts, activities } from "@/db/schema";
 
 function getDatabase() {
   if (!db) {
@@ -20,35 +21,12 @@ function parseOptionalDate(raw: FormDataEntryValue | null): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-async function assertWorkspaceOwnership(userId: string, workspaceId: number) {
-  const database = getDatabase();
-  const rows = await database
-    .select({ id: workspaces.id })
-    .from(workspaces)
-    .where(and(eq(workspaces.id, workspaceId), eq(workspaces.userId, userId)))
-    .limit(1);
-
-  if (!rows[0]) {
-    throw new Error("Workspace not found");
-  }
-}
-
-async function assertLeadOwnership(
-  userId: string,
-  workspaceId: number,
-  leadId: number
-) {
+async function assertLeadInWorkspace(workspaceId: number, leadId: number) {
   const database = getDatabase();
   const rows = await database
     .select({ id: b2bLeads.id })
     .from(b2bLeads)
-    .where(
-      and(
-        eq(b2bLeads.id, leadId),
-        eq(b2bLeads.userId, userId),
-        eq(b2bLeads.workspaceId, workspaceId)
-      )
-    )
+    .where(and(eq(b2bLeads.id, leadId), eq(b2bLeads.workspaceId, workspaceId)))
     .limit(1);
 
   if (!rows[0]) {
@@ -70,7 +48,7 @@ export async function createOrganization(formData: FormData) {
 
   if (!workspaceId || !organization) return;
 
-  await assertWorkspaceOwnership(userId, workspaceId);
+  await requireWorkspaceRole(userId, workspaceId, EDIT_ROLES);
 
   await database.insert(b2bLeads).values({
     userId,
@@ -99,16 +77,12 @@ export async function updateOrganization(formData: FormData) {
 
   if (!workspaceId || !id || !organization) return;
 
+  await requireWorkspaceRole(userId, workspaceId, EDIT_ROLES);
+
   await database
     .update(b2bLeads)
     .set({ organization, segment, location, status, updatedAt: new Date() })
-    .where(
-      and(
-        eq(b2bLeads.id, id),
-        eq(b2bLeads.userId, userId),
-        eq(b2bLeads.workspaceId, workspaceId)
-      )
-    );
+    .where(and(eq(b2bLeads.id, id), eq(b2bLeads.workspaceId, workspaceId)));
 
   revalidatePath(`/w/${workspaceId}/b2b`);
   revalidatePath(`/w/${workspaceId}/b2b/${id}`);
@@ -123,16 +97,12 @@ export async function updateOrganizationStatus(
   const userId = await requireUserId();
   const database = getDatabase();
 
+  await requireWorkspaceRole(userId, workspaceId, EDIT_ROLES);
+
   await database
     .update(b2bLeads)
     .set({ status, updatedAt: new Date() })
-    .where(
-      and(
-        eq(b2bLeads.id, leadId),
-        eq(b2bLeads.userId, userId),
-        eq(b2bLeads.workspaceId, workspaceId)
-      )
-    );
+    .where(and(eq(b2bLeads.id, leadId), eq(b2bLeads.workspaceId, workspaceId)));
 
   revalidatePath(`/w/${workspaceId}/b2b/${leadId}`);
   revalidatePath(`/w/${workspaceId}/b2b`);
@@ -143,13 +113,13 @@ export async function deleteOrganization(workspaceId: number, id: number) {
   const userId = await requireUserId();
   const database = getDatabase();
 
-  await assertLeadOwnership(userId, workspaceId, id);
+  await requireWorkspaceRole(userId, workspaceId, EDIT_ROLES);
+  await assertLeadInWorkspace(workspaceId, id);
 
   await database
     .delete(activities)
     .where(
       and(
-        eq(activities.userId, userId),
         eq(activities.workspaceId, workspaceId),
         eq(activities.entityType, "b2b"),
         eq(activities.entityId, id)
@@ -158,13 +128,7 @@ export async function deleteOrganization(workspaceId: number, id: number) {
 
   await database
     .delete(b2bLeads)
-    .where(
-      and(
-        eq(b2bLeads.id, id),
-        eq(b2bLeads.userId, userId),
-        eq(b2bLeads.workspaceId, workspaceId)
-      )
-    );
+    .where(and(eq(b2bLeads.id, id), eq(b2bLeads.workspaceId, workspaceId)));
 
   revalidatePath(`/w/${workspaceId}/b2b`);
   revalidatePath(`/w/${workspaceId}`);
@@ -182,7 +146,8 @@ export async function addContact(formData: FormData) {
   const name = String(formData.get("name") || "").trim();
   if (!workspaceId || !leadId || !name) return;
 
-  await assertLeadOwnership(userId, workspaceId, leadId);
+  await requireWorkspaceRole(userId, workspaceId, EDIT_ROLES);
+  await assertLeadInWorkspace(workspaceId, leadId);
 
   await database.insert(b2bContacts).values({
     b2bLeadId: leadId,
@@ -205,7 +170,8 @@ export async function deleteContact(
   const userId = await requireUserId();
   const database = getDatabase();
 
-  await assertLeadOwnership(userId, workspaceId, leadId);
+  await requireWorkspaceRole(userId, workspaceId, EDIT_ROLES);
+  await assertLeadInWorkspace(workspaceId, leadId);
 
   await database
     .delete(b2bContacts)
@@ -233,7 +199,8 @@ export async function addConversation(formData: FormData) {
 
   if (!workspaceId || !leadId || !summary) return;
 
-  await assertLeadOwnership(userId, workspaceId, leadId);
+  await requireWorkspaceRole(userId, workspaceId, EDIT_ROLES);
+  await assertLeadInWorkspace(workspaceId, leadId);
 
   await database.insert(activities).values({
     userId,
@@ -250,13 +217,7 @@ export async function addConversation(formData: FormData) {
   await database
     .update(b2bLeads)
     .set({ lastContactAt: new Date(), updatedAt: new Date() })
-    .where(
-      and(
-        eq(b2bLeads.id, leadId),
-        eq(b2bLeads.userId, userId),
-        eq(b2bLeads.workspaceId, workspaceId)
-      )
-    );
+    .where(and(eq(b2bLeads.id, leadId), eq(b2bLeads.workspaceId, workspaceId)));
 
   revalidatePath(`/w/${workspaceId}/b2b/${leadId}`);
   revalidatePath(`/w/${workspaceId}/b2b`);
@@ -276,13 +237,14 @@ export async function updateConversation(formData: FormData) {
 
   if (!workspaceId || !activityId || !leadId || !summary) return;
 
+  await requireWorkspaceRole(userId, workspaceId, EDIT_ROLES);
+
   await database
     .update(activities)
     .set({ label, activityDate, type, summary })
     .where(
       and(
         eq(activities.id, activityId),
-        eq(activities.userId, userId),
         eq(activities.workspaceId, workspaceId),
         eq(activities.entityId, leadId)
       )
@@ -299,12 +261,13 @@ export async function deleteConversation(
   const userId = await requireUserId();
   const database = getDatabase();
 
+  await requireWorkspaceRole(userId, workspaceId, EDIT_ROLES);
+
   await database
     .delete(activities)
     .where(
       and(
         eq(activities.id, activityId),
-        eq(activities.userId, userId),
         eq(activities.workspaceId, workspaceId),
         eq(activities.entityId, leadId)
       )

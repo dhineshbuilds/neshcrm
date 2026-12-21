@@ -2,7 +2,11 @@ import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { CrmLayout } from "@/components/layout/crm-layout";
-import { getWorkspaceById } from "@/features/workspaces/queries";
+import {
+  getWorkspaceById,
+  getWorkspaceMembers,
+} from "@/features/workspaces/queries";
+import { WorkspaceMembers } from "@/features/workspaces/components/workspace-members";
 import { WorkspaceSettings } from "@/features/workspaces/components/workspace-settings";
 
 export default async function WorkspaceSettingsPage({
@@ -22,7 +26,11 @@ export default async function WorkspaceSettingsPage({
     notFound();
   }
 
-  const workspace = await getWorkspaceById(userId, workspaceId);
+  const [workspace, members] = await Promise.all([
+    getWorkspaceById(userId, workspaceId),
+    getWorkspaceMembers(workspaceId),
+  ]);
+
   if (!workspace) {
     notFound();
   }
@@ -31,14 +39,23 @@ export default async function WorkspaceSettingsPage({
 
   return (
     <CrmLayout workspaceId={workspaceId} title="Settings">
-      <div className="mx-auto max-w-2xl space-y-6">
+      <div className="mx-auto max-w-4xl space-y-6">
+        <WorkspaceMembers
+          workspaceId={workspaceId}
+          workspaceName={workspace.name}
+          currentUserId={userId}
+          currentRole={workspace.role}
+          members={members}
+        />
+
         <WorkspaceSettings
           workspaceId={workspaceId}
           workspaceName={workspace.name}
+          currentRole={workspace.role}
         />
 
         <section className="rounded-2xl border border-gray-200 bg-white p-6">
-          <h2 className="text-sm font-semibold text-gray-900">Account</h2>
+          <h2 className="text-sm font-semibold text-gray-900">Your account</h2>
           <div className="mt-4 flex items-center gap-4">
             {user?.image ? (
               <Image
