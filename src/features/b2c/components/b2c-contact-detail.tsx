@@ -13,7 +13,6 @@ import {
   Trash2,
 } from "lucide-react";
 import {
-  B2C_PAYMENT_OPTIONS,
   B2C_STATUSES,
   CONVERSATION_TYPES,
   CONVERSATION_TYPE_STYLES,
@@ -27,7 +26,6 @@ import {
   addB2CConversation,
   updateB2CConversation,
   deleteB2CConversation,
-  updateB2CPayment,
   updateB2CStatus,
 } from "@/features/b2c/actions";
 import type { B2CConversationItem, B2CRow } from "@/features/b2c/types";
@@ -41,7 +39,6 @@ export function B2CContactDetail({
   contact: B2CRow;
   conversations: B2CConversationItem[];
 }) {
-  const [payment, setPayment] = useState(contact.paymentStatus);
   const [status, setStatus] = useState(contact.outreachStatus);
   const [isAdding, setIsAdding] = useState(false);
   const [editingEntryId, setEditingEntryId] = useState<number | null>(null);
@@ -89,26 +86,6 @@ export function B2CContactDetail({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Payment status"
-            value={payment}
-            disabled={isPending}
-            onChange={(e) => {
-              const next = e.target.value;
-              setPayment(next);
-              startTransition(async () => {
-                await updateB2CPayment(workspaceId, contact.id, next);
-              });
-            }}
-            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-700 focus:border-[#4500A0] focus:outline-none cursor-pointer disabled:opacity-60"
-          >
-            {B2C_PAYMENT_OPTIONS.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-
           <select
             aria-label="Outreach status"
             value={status}

@@ -27,7 +27,7 @@ export default async function WorkspaceB2CPage({
     <CrmLayout workspaceId={workspaceId} title="B2C">
       <div className="mx-auto max-w-6xl space-y-4">
         <p className="text-sm text-gray-500">
-          Individual contacts with payment, status, and follow-up tracking.
+          Individual contacts with status and follow-up tracking.
         </p>
         <B2CTable workspaceId={workspaceId} rows={rows} />
       </div>

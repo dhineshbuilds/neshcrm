@@ -15,14 +15,11 @@ import {
 } from "lucide-react";
 import {
   B2C_OUTREACH_STYLES,
-  B2C_PAYMENT_OPTIONS,
-  B2C_PAYMENT_STYLES,
   B2C_STATUSES,
 } from "@/config/constants";
 import {
   createB2CContact,
   updateB2CContact,
-  updateB2CPayment,
   updateB2CStatus,
   deleteB2CContact,
 } from "@/features/b2c/actions";
@@ -36,24 +33,19 @@ export function B2CTable({
   rows: B2CRow[];
 }) {
   const [search, setSearch] = useState("");
-  const [paymentFilter, setPaymentFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
-  const [localPayment, setLocalPayment] = useState<Record<number, string>>({});
   const [localStatus, setLocalStatus] = useState<Record<number, string>>({});
   const [showAdd, setShowAdd] = useState(false);
   const [editingRow, setEditingRow] = useState<B2CRow | null>(null);
   const [deletingRow, setDeletingRow] = useState<B2CRow | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  const getPayment = (row: B2CRow) => localPayment[row.id] ?? row.paymentStatus;
   const getStatus = (row: B2CRow) => localStatus[row.id] ?? row.outreachStatus;
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return rows.filter((r) => {
-      const payment = localPayment[r.id] ?? r.paymentStatus;
       const status = localStatus[r.id] ?? r.outreachStatus;
-      if (paymentFilter !== "All" && payment !== paymentFilter) return false;
       if (statusFilter !== "All" && status !== statusFilter) return false;
       if (q) {
         const hay = [r.fullName, r.phone, r.email, r.organization, r.program]
@@ -64,7 +56,7 @@ export function B2CTable({
       }
       return true;
     });
-  }, [rows, search, paymentFilter, statusFilter, localPayment, localStatus]);
+  }, [rows, search, statusFilter, localStatus]);
 
   return (
     <div className="space-y-4">
@@ -80,19 +72,6 @@ export function B2CTable({
             className="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pr-3 pl-9 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#4500A0] focus:bg-white focus:outline-none"
           />
         </div>
-
-        <select
-          value={paymentFilter}
-          onChange={(e) => setPaymentFilter(e.target.value)}
-          className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 focus:border-[#4500A0] focus:outline-none"
-        >
-          <option value="All">All payments</option>
-          {B2C_PAYMENT_OPTIONS.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
 
         <select
           value={statusFilter}
@@ -240,43 +219,23 @@ export function B2CTable({
                 </div>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-gray-700">
-                    Payment
-                  </label>
-                  <select
-                    name="paymentStatus"
-                    defaultValue={
-                      editingRow ? getPayment(editingRow) : "Not Paid"
-                    }
-                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-[#4500A0] focus:bg-white focus:outline-none cursor-pointer"
-                  >
-                    {B2C_PAYMENT_OPTIONS.map((p) => (
-                      <option key={p} value={p}>
-                        {p}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-gray-700">
-                    Status
-                  </label>
-                  <select
-                    name="outreachStatus"
-                    defaultValue={
-                      editingRow ? getStatus(editingRow) : "Not contacted"
-                    }
-                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-[#4500A0] focus:bg-white focus:outline-none cursor-pointer"
-                  >
-                    {B2C_STATUSES.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-gray-700">
+                  Status
+                </label>
+                <select
+                  name="outreachStatus"
+                  defaultValue={
+                    editingRow ? getStatus(editingRow) : "Not contacted"
+                  }
+                  className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-[#4500A0] focus:bg-white focus:outline-none cursor-pointer"
+                >
+                  {B2C_STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
@@ -372,7 +331,6 @@ export function B2CTable({
                 <th className="w-14 px-3 py-3 text-center">S.No</th>
                 <th className="px-4 py-3">Name</th>
                 <th className="px-4 py-3">Contact</th>
-                <th className="px-4 py-3">Payment</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="w-28 px-3 py-3 text-center">Actions</th>
                 <th className="w-16 px-3 py-3 text-center">Open</th>
@@ -380,7 +338,6 @@ export function B2CTable({
             </thead>
             <tbody className="divide-y divide-gray-100">
               {filtered.map((row, idx) => {
-                const payment = getPayment(row);
                 const status = getStatus(row);
                 return (
                   <tr
@@ -421,37 +378,6 @@ export function B2CTable({
                         )}
                         {!row.phone && !row.email && "—"}
                       </div>
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <select
-                        value={payment}
-                        disabled={isPending}
-                        onChange={(e) => {
-                          const next = e.target.value;
-                          setLocalPayment((prev) => ({
-                            ...prev,
-                            [row.id]: next,
-                          }));
-                          startTransition(async () => {
-                            await updateB2CPayment(workspaceId, row.id, next);
-                          });
-                        }}
-                        aria-label={`Payment for ${row.fullName}`}
-                        className={`rounded-full border px-2.5 py-1 text-xs font-medium cursor-pointer focus:outline-none disabled:opacity-60 ${
-                          B2C_PAYMENT_STYLES[payment] ??
-                          B2C_PAYMENT_STYLES["Not Paid"]
-                        }`}
-                      >
-                        {B2C_PAYMENT_OPTIONS.map((p) => (
-                          <option
-                            key={p}
-                            value={p}
-                            className="bg-white text-gray-900"
-                          >
-                            {p}
-                          </option>
-                        ))}
-                      </select>
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <select
@@ -519,7 +445,7 @@ export function B2CTable({
               {filtered.length === 0 && (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={6}
                     className="px-4 py-14 text-center text-sm text-gray-500"
                   >
                     No B2C contacts yet. Click <strong>+ Add person</strong> to
