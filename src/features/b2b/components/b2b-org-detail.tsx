@@ -493,9 +493,9 @@ function PersonRow({
                           <textarea
                             name="summary"
                             required
-                            rows={2}
+                            rows={6}
                             defaultValue={entry.summary}
-                            className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:border-[#4500A0] focus:outline-none"
+                            className="w-full min-h-[140px] resize-y rounded-lg border border-gray-200 bg-white px-3.5 py-2.5 text-sm leading-relaxed focus:border-[#4500A0] focus:outline-none"
                           />
                           <div className="flex justify-end gap-2">
                             <button
@@ -619,9 +619,9 @@ function PersonRow({
                   <textarea
                     name="summary"
                     required
-                    rows={2}
+                    rows={6}
                     placeholder="Summary of conversation..."
-                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none"
+                    className="w-full min-h-[140px] resize-y rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm leading-relaxed focus:border-[#4500A0] focus:bg-white focus:outline-none"
                   />
                   <div className="flex justify-end gap-2">
                     <button
