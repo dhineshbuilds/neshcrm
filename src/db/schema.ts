@@ -69,7 +69,27 @@ export const verificationTokens = pgTable(
   ]
 );
 
-// ── Multi-Tenant CRM Tables (Scoped by user_id) ───────────────────────────────
+// ── Workspaces / Organizations (Supabase / Neon style) ─────────────────────────
+
+export const workspaces = pgTable(
+  "workspaces",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    slug: text("slug").notNull(),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("workspaces_user_id_idx").on(table.userId),
+    uniqueIndex("workspaces_user_slug_idx").on(table.userId, table.slug),
+  ]
+);
+
+// ── Workspace-Scoped CRM Tables ────────────────────────────────────────────────
 
 export const b2bLeads = pgTable(
   "b2b_leads",
@@ -78,6 +98,9 @@ export const b2bLeads = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    workspaceId: integer("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
     sourceKey: text("source_key"),
     organization: text("organization").notNull(),
     segment: text("segment").default("Company").notNull(),
@@ -100,8 +123,9 @@ export const b2bLeads = pgTable(
   },
   (table) => [
     index("b2b_leads_user_id_idx").on(table.userId),
-    uniqueIndex("b2b_leads_user_source_key_idx").on(
-      table.userId,
+    index("b2b_leads_workspace_id_idx").on(table.workspaceId),
+    uniqueIndex("b2b_leads_workspace_source_key_idx").on(
+      table.workspaceId,
       table.sourceKey
     ),
   ]
@@ -114,6 +138,9 @@ export const b2cLeads = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    workspaceId: integer("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
     sourceKey: text("source_key"),
     fullName: text("full_name").notNull(),
     registerNumber: text("register_number"),
@@ -140,8 +167,9 @@ export const b2cLeads = pgTable(
   },
   (table) => [
     index("b2c_leads_user_id_idx").on(table.userId),
-    uniqueIndex("b2c_leads_user_source_key_idx").on(
-      table.userId,
+    index("b2c_leads_workspace_id_idx").on(table.workspaceId),
+    uniqueIndex("b2c_leads_workspace_source_key_idx").on(
+      table.workspaceId,
       table.sourceKey
     ),
   ]
@@ -172,6 +200,9 @@ export const activities = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    workspaceId: integer("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
     entityType: text("entity_type").notNull(), // "b2b" | "b2c"
     entityId: integer("entity_id").notNull(),
     contactName: text("contact_name"),
@@ -182,8 +213,8 @@ export const activities = pgTable(
     createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
   },
   (table) => [
-    index("activities_user_entity_idx").on(
-      table.userId,
+    index("activities_workspace_entity_idx").on(
+      table.workspaceId,
       table.entityType,
       table.entityId
     ),

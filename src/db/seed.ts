@@ -7,8 +7,8 @@ import path from "node:path";
 import * as XLSX from "xlsx";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
-import { eq } from "drizzle-orm";
-import { b2bLeads, b2cLeads, users } from "./schema";
+import { and, eq } from "drizzle-orm";
+import { b2bLeads, b2cLeads, users, workspaces } from "./schema";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -24,7 +24,10 @@ if (!seedOwnerEmail) {
 
 const db = drizzle(neon(connectionString));
 
-async function getOwnerUserId(): Promise<string> {
+async function getOwnerAndWorkspace(): Promise<{
+  userId: string;
+  workspaceId: number;
+}> {
   const rows = await db
     .select({ id: users.id })
     .from(users)
@@ -33,7 +36,22 @@ async function getOwnerUserId(): Promise<string> {
   if (!rows[0]) {
     throw new Error(`No user found for SEED_OWNER_EMAIL=${seedOwnerEmail}`);
   }
-  return rows[0].id;
+  const userId = rows[0].id;
+  const wsRows = await db
+    .select({ id: workspaces.id })
+    .from(workspaces)
+    .where(and(eq(workspaces.userId, userId), eq(workspaces.slug, "my-workspace")))
+    .limit(1);
+
+  if (wsRows[0]) {
+    return { userId, workspaceId: wsRows[0].id };
+  }
+
+  const [created] = await db
+    .insert(workspaces)
+    .values({ userId, name: "My Workspace", slug: "my-workspace" })
+    .returning({ id: workspaces.id });
+  return { userId, workspaceId: created.id };
 }
 
 const ROOT_DIR = path.resolve(process.cwd(), "..");
@@ -120,7 +138,7 @@ function parseCsvRows(filePath: string): Record<string, string>[] {
   });
 }
 
-async function seedB2B(userId: string) {
+async function seedB2B(userId: string, workspaceId: number) {
   if (!fs.existsSync(B2B_FILE)) {
     console.log("B2B file not found, skipping:", B2B_FILE);
     return;
@@ -155,6 +173,7 @@ async function seedB2B(userId: string) {
       .insert(b2bLeads)
       .values({
         userId,
+        workspaceId,
         sourceKey: `b2b-${idVal}`,
         organization: org,
         segment: cleanValue(r[2]) ?? "Company",
@@ -172,7 +191,7 @@ async function seedB2B(userId: string) {
         notes: cleanValue(r[14]),
       })
       .onConflictDoNothing({
-        target: [b2bLeads.userId, b2bLeads.sourceKey],
+        target: [b2bLeads.workspaceId, b2bLeads.sourceKey],
       });
 
     count++;
@@ -181,7 +200,7 @@ async function seedB2B(userId: string) {
   console.log(`B2B seeded: ${count} rows processed`);
 }
 
-async function seedB2C(userId: string) {
+async function seedB2C(userId: string, workspaceId: number) {
   if (!fs.existsSync(B2C_FILE)) {
     console.log("B2C file not found, skipping:", B2C_FILE);
     return;
@@ -274,6 +293,7 @@ async function seedB2C(userId: string) {
       .insert(b2cLeads)
       .values({
         userId,
+        workspaceId,
         sourceKey: `b2c-row-${rowNum}`,
         fullName,
         registerNumber: reg,
@@ -293,7 +313,7 @@ async function seedB2C(userId: string) {
         lastContactAt,
       })
       .onConflictDoNothing({
-        target: [b2cLeads.userId, b2cLeads.sourceKey],
+        target: [b2cLeads.workspaceId, b2cLeads.sourceKey],
       });
 
     count++;
@@ -303,9 +323,9 @@ async function seedB2C(userId: string) {
 }
 
 async function main() {
-  const ownerId = await getOwnerUserId();
-  await seedB2B(ownerId);
-  await seedB2C(ownerId);
+  const { userId, workspaceId } = await getOwnerAndWorkspace();
+  await seedB2B(userId, workspaceId);
+  await seedB2C(userId, workspaceId);
   console.log("Seed complete.");
 }
 

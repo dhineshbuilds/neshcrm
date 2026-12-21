@@ -1,10 +1,13 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { b2cLeads } from "@/db/schema";
 import type { B2CRow } from "@/features/b2c/types";
 
-export async function getB2CContacts(userId: string): Promise<B2CRow[]> {
-  if (!db || !userId) return [];
+export async function getB2CContacts(
+  userId: string,
+  workspaceId: number
+): Promise<B2CRow[]> {
+  if (!db || !userId || !workspaceId) return [];
 
   return db
     .select({
@@ -22,6 +25,8 @@ export async function getB2CContacts(userId: string): Promise<B2CRow[]> {
       outreachStatus: b2cLeads.outreachStatus,
     })
     .from(b2cLeads)
-    .where(eq(b2cLeads.userId, userId))
+    .where(
+      and(eq(b2cLeads.userId, userId), eq(b2cLeads.workspaceId, workspaceId))
+    )
     .orderBy(asc(b2cLeads.id));
 }

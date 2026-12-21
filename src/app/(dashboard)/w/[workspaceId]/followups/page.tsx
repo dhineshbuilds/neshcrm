@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { CalendarClock } from "lucide-react";
 import { db } from "@/db";
@@ -6,11 +6,21 @@ import { b2bLeads, b2cLeads } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { CrmLayout } from "@/components/layout/crm-layout";
 
-export default async function FollowupsPage() {
+export default async function WorkspaceFollowupsPage({
+  params,
+}: {
+  params: Promise<{ workspaceId: string }>;
+}) {
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) {
     redirect("/login");
+  }
+
+  const { workspaceId: rawId } = await params;
+  const workspaceId = Number(rawId);
+  if (!Number.isInteger(workspaceId) || workspaceId <= 0) {
+    notFound();
   }
 
   const [b2b, b2c] = db
@@ -26,6 +36,7 @@ export default async function FollowupsPage() {
           .where(
             and(
               eq(b2bLeads.userId, userId),
+              eq(b2bLeads.workspaceId, workspaceId),
               isNotNull(b2bLeads.nextFollowupAt)
             )
           )
@@ -41,6 +52,7 @@ export default async function FollowupsPage() {
           .where(
             and(
               eq(b2cLeads.userId, userId),
+              eq(b2cLeads.workspaceId, workspaceId),
               isNotNull(b2cLeads.nextFollowupAt)
             )
           )
@@ -54,7 +66,7 @@ export default async function FollowupsPage() {
   ].sort((a, b) => (a.due?.getTime() ?? 0) - (b.due?.getTime() ?? 0));
 
   return (
-    <CrmLayout title="Follow-ups">
+    <CrmLayout workspaceId={workspaceId} title="Follow-ups">
       <div className="mx-auto max-w-4xl">
         {items.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-16 text-center">
@@ -65,7 +77,7 @@ export default async function FollowupsPage() {
               No follow-ups scheduled yet
             </h2>
             <p className="mt-1 max-w-sm text-xs text-gray-500">
-              Once you add follow-up dates to your B2B or B2C leads, they will
+              Once you add follow-up dates to leads in this workspace, they will
               appear here grouped by due date.
             </p>
           </div>

@@ -1,15 +1,42 @@
 import Image from "next/image";
+import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { CrmLayout } from "@/components/layout/crm-layout";
+import { getWorkspaceById } from "@/features/workspaces/queries";
+import { WorkspaceSettings } from "@/features/workspaces/components/workspace-settings";
 
-export default async function SettingsPage() {
+export default async function WorkspaceSettingsPage({
+  params,
+}: {
+  params: Promise<{ workspaceId: string }>;
+}) {
   const session = await auth();
-  const user = session?.user;
-  const allowlist = (process.env.ALLOWED_EMAILS ?? "").trim();
+  const userId = session?.user?.id;
+  if (!userId) {
+    redirect("/login");
+  }
+
+  const { workspaceId: rawId } = await params;
+  const workspaceId = Number(rawId);
+  if (!Number.isInteger(workspaceId) || workspaceId <= 0) {
+    notFound();
+  }
+
+  const workspace = await getWorkspaceById(userId, workspaceId);
+  if (!workspace) {
+    notFound();
+  }
+
+  const user = session.user;
 
   return (
-    <CrmLayout title="Settings">
+    <CrmLayout workspaceId={workspaceId} title="Settings">
       <div className="mx-auto max-w-2xl space-y-6">
+        <WorkspaceSettings
+          workspaceId={workspaceId}
+          workspaceName={workspace.name}
+        />
+
         <section className="rounded-2xl border border-gray-200 bg-white p-6">
           <h2 className="text-sm font-semibold text-gray-900">Account</h2>
           <div className="mt-4 flex items-center gap-4">
@@ -33,28 +60,6 @@ export default async function SettingsPage() {
               <p className="text-xs text-gray-500">{user?.email}</p>
             </div>
           </div>
-        </section>
-
-        <section className="rounded-2xl border border-gray-200 bg-white p-6">
-          <h2 className="text-sm font-semibold text-gray-900">Workspace</h2>
-          <dl className="mt-4 divide-y divide-gray-100 text-sm">
-            <div className="flex items-center justify-between py-2.5">
-              <dt className="text-gray-500">App name</dt>
-              <dd className="font-medium text-gray-900">NeshCRM</dd>
-            </div>
-            <div className="flex items-center justify-between py-2.5">
-              <dt className="text-gray-500">Database</dt>
-              <dd className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                Neon Postgres Connected
-              </dd>
-            </div>
-            <div className="flex items-center justify-between py-2.5">
-              <dt className="text-gray-500">Google Sign-in Access</dt>
-              <dd className="text-xs font-medium text-gray-700">
-                {allowlist ? `Restricted (${allowlist})` : "All Google accounts"}
-              </dd>
-            </div>
-          </dl>
         </section>
       </div>
     </CrmLayout>

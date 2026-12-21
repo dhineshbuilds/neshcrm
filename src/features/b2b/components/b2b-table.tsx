@@ -24,7 +24,13 @@ import {
 } from "@/features/b2b/actions";
 import type { B2BRow } from "@/features/b2b/types";
 
-export function B2BTable({ rows }: { rows: B2BRow[] }) {
+export function B2BTable({
+  workspaceId,
+  rows,
+}: {
+  workspaceId: number;
+  rows: B2BRow[];
+}) {
   const [search, setSearch] = useState("");
   const [segment, setSegment] = useState("All");
   const [localStatus, setLocalStatus] = useState<Record<number, string>>({});
@@ -43,7 +49,7 @@ export function B2BTable({ rows }: { rows: B2BRow[] }) {
   const handleStatusChange = (id: number, nextStatus: string) => {
     setLocalStatus((prev) => ({ ...prev, [id]: nextStatus }));
     startTransition(async () => {
-      await updateOrganizationStatus(id, nextStatus);
+      await updateOrganizationStatus(workspaceId, id, nextStatus);
     });
   };
 
@@ -151,6 +157,7 @@ export function B2BTable({ rows }: { rows: B2BRow[] }) {
               }}
               className="space-y-3"
             >
+              <input type="hidden" name="workspaceId" value={workspaceId} />
               {editingRow && (
                 <input type="hidden" name="id" value={editingRow.id} />
               )}
@@ -276,7 +283,7 @@ export function B2BTable({ rows }: { rows: B2BRow[] }) {
                 disabled={isPending}
                 onClick={() =>
                   startTransition(async () => {
-                    await deleteOrganization(deletingRow.id);
+                    await deleteOrganization(workspaceId, deletingRow.id);
                     setDeletingRow(null);
                   })
                 }
@@ -312,7 +319,7 @@ export function B2BTable({ rows }: { rows: B2BRow[] }) {
                   >
                     <td className="px-4 py-3 font-medium text-gray-900">
                       <Link
-                        href={`/b2b/${row.id}`}
+                        href={`/w/${workspaceId}/b2b/${row.id}`}
                         className="hover:text-[#4500A0]"
                       >
                         {row.organization}
@@ -370,7 +377,7 @@ export function B2BTable({ rows }: { rows: B2BRow[] }) {
                     </td>
                     <td className="px-3 py-3 text-center">
                       <Link
-                        href={`/b2b/${row.id}`}
+                        href={`/w/${workspaceId}/b2b/${row.id}`}
                         aria-label={`Open ${row.organization}`}
                         className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-500 transition group-hover:border-[#4500A0]/40 group-hover:bg-[#F3ECFF] group-hover:text-[#4500A0]"
                       >

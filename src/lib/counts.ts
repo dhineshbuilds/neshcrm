@@ -8,8 +8,11 @@ export interface SidebarCounts {
   followups: number;
 }
 
-export async function getSidebarCounts(userId: string): Promise<SidebarCounts> {
-  if (!db || !userId) {
+export async function getSidebarCounts(
+  userId: string,
+  workspaceId: number
+): Promise<SidebarCounts> {
+  if (!db || !userId || !workspaceId) {
     return { b2b: 0, b2c: 0, followups: 0 };
   }
 
@@ -20,17 +23,22 @@ export async function getSidebarCounts(userId: string): Promise<SidebarCounts> {
     db
       .select({ value: count() })
       .from(b2bLeads)
-      .where(eq(b2bLeads.userId, userId)),
+      .where(
+        and(eq(b2bLeads.userId, userId), eq(b2bLeads.workspaceId, workspaceId))
+      ),
     db
       .select({ value: count() })
       .from(b2cLeads)
-      .where(eq(b2cLeads.userId, userId)),
+      .where(
+        and(eq(b2cLeads.userId, userId), eq(b2cLeads.workspaceId, workspaceId))
+      ),
     db
       .select({ value: count() })
       .from(b2bLeads)
       .where(
         and(
           eq(b2bLeads.userId, userId),
+          eq(b2bLeads.workspaceId, workspaceId),
           isNotNull(b2bLeads.nextFollowupAt),
           lte(b2bLeads.nextFollowupAt, endOfToday)
         )
@@ -41,6 +49,7 @@ export async function getSidebarCounts(userId: string): Promise<SidebarCounts> {
       .where(
         and(
           eq(b2cLeads.userId, userId),
+          eq(b2cLeads.workspaceId, workspaceId),
           isNotNull(b2cLeads.nextFollowupAt),
           lte(b2cLeads.nextFollowupAt, endOfToday)
         )

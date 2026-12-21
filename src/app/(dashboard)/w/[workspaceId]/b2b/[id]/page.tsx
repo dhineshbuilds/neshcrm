@@ -4,10 +4,10 @@ import { CrmLayout } from "@/components/layout/crm-layout";
 import { getB2BOrganizationDetail } from "@/features/b2b/queries";
 import { B2BOrgDetail } from "@/features/b2b/components/b2b-org-detail";
 
-export default async function B2BDetailPage({
+export default async function WorkspaceB2BDetailPage({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ workspaceId: string; id: string }>;
 }) {
   const session = await auth();
   const userId = session?.user?.id;
@@ -15,20 +15,27 @@ export default async function B2BDetailPage({
     redirect("/login");
   }
 
-  const { id } = await params;
+  const { workspaceId: rawWsId, id } = await params;
+  const workspaceId = Number(rawWsId);
   const leadId = Number(id);
-  if (!Number.isInteger(leadId) || leadId <= 0) {
+  if (
+    !Number.isInteger(workspaceId) ||
+    workspaceId <= 0 ||
+    !Number.isInteger(leadId) ||
+    leadId <= 0
+  ) {
     notFound();
   }
 
-  const detail = await getB2BOrganizationDetail(userId, leadId);
+  const detail = await getB2BOrganizationDetail(userId, workspaceId, leadId);
   if (!detail) {
     notFound();
   }
 
   return (
-    <CrmLayout title={detail.org.organization}>
+    <CrmLayout workspaceId={workspaceId} title={detail.org.organization}>
       <B2BOrgDetail
+        workspaceId={workspaceId}
         org={detail.org}
         contacts={detail.contacts}
         conversations={detail.conversations}

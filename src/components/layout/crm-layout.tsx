@@ -1,12 +1,18 @@
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { auth, signOut } from "@/lib/auth";
 import { getSidebarCounts } from "@/lib/counts";
+import {
+  getUserWorkspaces,
+  getWorkspaceById,
+} from "@/features/workspaces/queries";
 import { AppShell } from "@/components/layout/app-shell";
 
 export async function CrmLayout({
+  workspaceId,
   title,
   children,
 }: {
+  workspaceId: number;
   title: string;
   children: React.ReactNode;
 }) {
@@ -16,7 +22,15 @@ export async function CrmLayout({
     redirect("/login");
   }
 
-  const counts = await getSidebarCounts(userId);
+  const [currentWorkspace, workspaces, counts] = await Promise.all([
+    getWorkspaceById(userId, workspaceId),
+    getUserWorkspaces(userId),
+    getSidebarCounts(userId, workspaceId),
+  ]);
+
+  if (!currentWorkspace) {
+    notFound();
+  }
 
   async function handleSignOut() {
     "use server";
@@ -27,6 +41,8 @@ export async function CrmLayout({
     <AppShell
       title={title}
       user={session.user}
+      currentWorkspace={currentWorkspace}
+      workspaces={workspaces}
       counts={counts}
       signOutAction={handleSignOut}
     >

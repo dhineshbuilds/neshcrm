@@ -41,10 +41,12 @@ import type {
 } from "@/features/b2b/types";
 
 export function B2BOrgDetail({
+  workspaceId,
   org,
   contacts,
   conversations,
 }: {
+  workspaceId: number;
   org: B2BRow;
   contacts: B2BContactItem[];
   conversations: B2BConversationItem[];
@@ -72,7 +74,7 @@ export function B2BOrgDetail({
   const handleStatusChange = (next: string) => {
     setStatus(next);
     startTransition(async () => {
-      await updateOrganizationStatus(org.id, next);
+      await updateOrganizationStatus(workspaceId, org.id, next);
     });
   };
 
@@ -81,7 +83,7 @@ export function B2BOrgDetail({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <Link
-            href="/b2b"
+            href={`/w/${workspaceId}/b2b`}
             className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 transition hover:text-[#4500A0]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -159,6 +161,7 @@ export function B2BOrgDetail({
               }}
               className="space-y-3"
             >
+              <input type="hidden" name="workspaceId" value={workspaceId} />
               <input type="hidden" name="leadId" value={org.id} />
               <div>
                 <label className="mb-1 block text-xs font-medium text-gray-700">
@@ -273,6 +276,7 @@ export function B2BOrgDetail({
                     <PersonRow
                       key={person.id}
                       serial={index + 1}
+                      workspaceId={workspaceId}
                       orgId={org.id}
                       person={person}
                       entries={entries}
@@ -294,13 +298,17 @@ export function B2BOrgDetail({
                       onEditEntry={(id) => setEditingEntryId(id)}
                       onDeletePerson={() =>
                         startTransition(async () => {
-                          await deleteContact(person.id, org.id);
+                          await deleteContact(workspaceId, person.id, org.id);
                           if (expandedId === person.id) setExpandedId(null);
                         })
                       }
                       onDeleteEntry={(entryId) =>
                         startTransition(async () => {
-                          await deleteConversation(entryId, org.id);
+                          await deleteConversation(
+                            workspaceId,
+                            entryId,
+                            org.id
+                          );
                         })
                       }
                     />
@@ -317,6 +325,7 @@ export function B2BOrgDetail({
 
 function PersonRow({
   serial,
+  workspaceId,
   orgId,
   person,
   entries,
@@ -332,6 +341,7 @@ function PersonRow({
   onDeleteEntry,
 }: {
   serial: number;
+  workspaceId: number;
   orgId: number;
   person: B2BContactItem;
   entries: B2BConversationItem[];
@@ -442,10 +452,16 @@ function PersonRow({
                         >
                           <input
                             type="hidden"
+                            name="workspaceId"
+                            value={workspaceId}
+                          />
+                          <input
+                            type="hidden"
                             name="activityId"
                             value={entry.id}
                           />
-                          <input type="hidden" name="leadId" value={orgId} />
+                          <input type="hidden" name="workspaceId" value={workspaceId} />
+                  <input type="hidden" name="leadId" value={orgId} />
                           <div className="grid gap-2.5 sm:grid-cols-3">
                             <input
                               name="label"
@@ -566,6 +582,7 @@ function PersonRow({
                   }}
                   className="space-y-2.5 rounded-xl border border-gray-200 bg-white p-4"
                 >
+                  <input type="hidden" name="workspaceId" value={workspaceId} />
                   <input type="hidden" name="leadId" value={orgId} />
                   <input
                     type="hidden"

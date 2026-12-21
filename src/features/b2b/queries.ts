@@ -7,8 +7,11 @@ import type {
   B2BRow,
 } from "@/features/b2b/types";
 
-export async function getB2BOrganizations(userId: string): Promise<B2BRow[]> {
-  if (!db || !userId) return [];
+export async function getB2BOrganizations(
+  userId: string,
+  workspaceId: number
+): Promise<B2BRow[]> {
+  if (!db || !userId || !workspaceId) return [];
 
   return db
     .select({
@@ -19,19 +22,22 @@ export async function getB2BOrganizations(userId: string): Promise<B2BRow[]> {
       status: b2bLeads.status,
     })
     .from(b2bLeads)
-    .where(eq(b2bLeads.userId, userId))
+    .where(
+      and(eq(b2bLeads.userId, userId), eq(b2bLeads.workspaceId, workspaceId))
+    )
     .orderBy(asc(b2bLeads.id));
 }
 
 export async function getB2BOrganizationDetail(
   userId: string,
+  workspaceId: number,
   leadId: number
 ): Promise<{
   org: B2BRow;
   contacts: B2BContactItem[];
   conversations: B2BConversationItem[];
 } | null> {
-  if (!db || !userId) return null;
+  if (!db || !userId || !workspaceId) return null;
 
   const orgRows = await db
     .select({
@@ -42,7 +48,13 @@ export async function getB2BOrganizationDetail(
       status: b2bLeads.status,
     })
     .from(b2bLeads)
-    .where(and(eq(b2bLeads.id, leadId), eq(b2bLeads.userId, userId)))
+    .where(
+      and(
+        eq(b2bLeads.id, leadId),
+        eq(b2bLeads.userId, userId),
+        eq(b2bLeads.workspaceId, workspaceId)
+      )
+    )
     .limit(1);
 
   const org = orgRows[0];
@@ -76,6 +88,7 @@ export async function getB2BOrganizationDetail(
       .where(
         and(
           eq(activities.userId, userId),
+          eq(activities.workspaceId, workspaceId),
           eq(activities.entityType, "b2b"),
           eq(activities.entityId, leadId)
         )

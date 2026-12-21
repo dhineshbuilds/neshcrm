@@ -1,20 +1,30 @@
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { CrmLayout } from "@/components/layout/crm-layout";
 import { getB2CContacts } from "@/features/b2c/queries";
 import { B2CTable } from "@/features/b2c/components/b2c-table";
 
-export default async function B2CPage() {
+export default async function WorkspaceB2CPage({
+  params,
+}: {
+  params: Promise<{ workspaceId: string }>;
+}) {
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) {
     redirect("/login");
   }
 
-  const rows = await getB2CContacts(userId);
+  const { workspaceId: rawId } = await params;
+  const workspaceId = Number(rawId);
+  if (!Number.isInteger(workspaceId) || workspaceId <= 0) {
+    notFound();
+  }
+
+  const rows = await getB2CContacts(userId, workspaceId);
 
   return (
-    <CrmLayout title="B2C">
+    <CrmLayout workspaceId={workspaceId} title="B2C">
       <div className="mx-auto max-w-6xl space-y-4">
         <p className="text-sm text-gray-500">
           Individual contacts with payment and outreach status.
