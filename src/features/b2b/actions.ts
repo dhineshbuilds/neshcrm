@@ -162,6 +162,61 @@ export async function addContact(formData: FormData) {
   revalidatePath(`/w/${workspaceId}/b2b/${leadId}`);
 }
 
+export async function updateContact(formData: FormData) {
+  const userId = await requireUserId();
+  const database = getDatabase();
+
+  const workspaceId = Number(formData.get("workspaceId"));
+  const leadId = Number(formData.get("leadId"));
+  const contactId = Number(formData.get("contactId"));
+  const name = String(formData.get("name") || "").trim();
+  if (!workspaceId || !leadId || !contactId || !name) return;
+
+  await requireWorkspaceRole(userId, workspaceId, EDIT_ROLES);
+  await assertLeadInWorkspace(workspaceId, leadId);
+
+  const existing = await database
+    .select({ name: b2bContacts.name })
+    .from(b2bContacts)
+    .where(
+      and(eq(b2bContacts.id, contactId), eq(b2bContacts.b2bLeadId, leadId))
+    )
+    .limit(1);
+
+  const previousName = existing[0]?.name;
+  if (!previousName) return;
+
+  await database
+    .update(b2bContacts)
+    .set({
+      name,
+      role: String(formData.get("role") || "").trim() || null,
+      email: String(formData.get("email") || "").trim() || null,
+      phone: String(formData.get("phone") || "").trim() || null,
+      notes: String(formData.get("notes") || "").trim() || null,
+    })
+    .where(
+      and(eq(b2bContacts.id, contactId), eq(b2bContacts.b2bLeadId, leadId))
+    );
+
+  // Keep follow-up links intact if the person's name changed
+  if (previousName !== name) {
+    await database
+      .update(activities)
+      .set({ contactName: name })
+      .where(
+        and(
+          eq(activities.workspaceId, workspaceId),
+          eq(activities.entityType, "b2b"),
+          eq(activities.entityId, leadId),
+          eq(activities.contactName, previousName)
+        )
+      );
+  }
+
+  revalidatePath(`/w/${workspaceId}/b2b/${leadId}`);
+}
+
 export async function deleteContact(
   workspaceId: number,
   contactId: number,

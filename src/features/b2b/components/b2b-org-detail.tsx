@@ -30,6 +30,7 @@ import {
 } from "@/lib/format";
 import {
   addContact,
+  updateContact,
   addConversation,
   updateConversation,
   deleteContact,
@@ -54,6 +55,9 @@ export function B2BOrgDetail({
   conversations: B2BConversationItem[];
 }) {
   const [showAddPerson, setShowAddPerson] = useState(false);
+  const [editingPerson, setEditingPerson] = useState<B2BContactItem | null>(
+    null
+  );
   const [expandedId, setExpandedId] = useState<number | null>(
     contacts[0]?.id ?? null
   );
@@ -128,7 +132,7 @@ export function B2BOrgDetail({
         </div>
       </div>
 
-      {showAddPerson && (
+      {(showAddPerson || editingPerson) && (
         <div
           role="dialog"
           aria-modal="true"
@@ -136,20 +140,26 @@ export function B2BOrgDetail({
         >
           <div
             className="fixed inset-0 bg-gray-900/40 backdrop-blur-xs"
-            onClick={() => setShowAddPerson(false)}
+            onClick={() => {
+              setShowAddPerson(false);
+              setEditingPerson(null);
+            }}
           />
           <div className="relative z-10 w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-semibold text-gray-900">
-                  Add person
+                  {editingPerson ? "Edit person" : "Add person"}
                 </h3>
                 <p className="text-[11px] text-gray-500">{org.organization}</p>
               </div>
               <button
                 type="button"
                 aria-label="Close"
-                onClick={() => setShowAddPerson(false)}
+                onClick={() => {
+                  setShowAddPerson(false);
+                  setEditingPerson(null);
+                }}
                 className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 cursor-pointer"
               >
                 <X className="h-4 w-4" />
@@ -158,13 +168,25 @@ export function B2BOrgDetail({
 
             <form
               action={async (fd) => {
-                await addContact(fd);
-                setShowAddPerson(false);
+                if (editingPerson) {
+                  await updateContact(fd);
+                  setEditingPerson(null);
+                } else {
+                  await addContact(fd);
+                  setShowAddPerson(false);
+                }
               }}
               className="space-y-3"
             >
               <input type="hidden" name="workspaceId" value={workspaceId} />
               <input type="hidden" name="leadId" value={org.id} />
+              {editingPerson && (
+                <input
+                  type="hidden"
+                  name="contactId"
+                  value={editingPerson.id}
+                />
+              )}
               <div>
                 <label className="mb-1 block text-xs font-medium text-gray-700">
                   Full name <span className="text-rose-500">*</span>
@@ -173,6 +195,7 @@ export function B2BOrgDetail({
                   name="name"
                   required
                   autoFocus
+                  defaultValue={editingPerson?.name ?? ""}
                   placeholder="e.g. Brinda Govindan"
                   className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#4500A0] focus:bg-white focus:outline-none"
                 />
@@ -184,6 +207,7 @@ export function B2BOrgDetail({
                   </label>
                   <input
                     name="role"
+                    defaultValue={editingPerson?.role ?? ""}
                     placeholder="e.g. Professor"
                     className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#4500A0] focus:bg-white focus:outline-none"
                   />
@@ -194,6 +218,7 @@ export function B2BOrgDetail({
                   </label>
                   <input
                     name="phone"
+                    defaultValue={editingPerson?.phone ?? ""}
                     placeholder="+91 ..."
                     className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#4500A0] focus:bg-white focus:outline-none"
                   />
@@ -206,6 +231,7 @@ export function B2BOrgDetail({
                 <input
                   name="email"
                   type="email"
+                  defaultValue={editingPerson?.email ?? ""}
                   placeholder="name@example.com"
                   className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#4500A0] focus:bg-white focus:outline-none"
                 />
@@ -217,6 +243,7 @@ export function B2BOrgDetail({
                 <textarea
                   name="notes"
                   rows={2}
+                  defaultValue={editingPerson?.notes ?? ""}
                   placeholder="Optional notes..."
                   className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#4500A0] focus:bg-white focus:outline-none"
                 />
@@ -224,13 +251,18 @@ export function B2BOrgDetail({
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowAddPerson(false)}
+                  onClick={() => {
+                    setShowAddPerson(false);
+                    setEditingPerson(null);
+                  }}
                   className="rounded-lg border border-gray-200 px-4 py-2 text-xs font-medium text-gray-600 hover:bg-gray-50 cursor-pointer"
                 >
                   Cancel
                 </button>
-                <SubmitButton pendingText="Saving...">
-                  Save person
+                <SubmitButton
+                  pendingText={editingPerson ? "Saving..." : "Adding..."}
+                >
+                  {editingPerson ? "Save changes" : "Save person"}
                 </SubmitButton>
               </div>
             </form>
@@ -295,6 +327,7 @@ export function B2BOrgDetail({
                       }}
                       onCancelAdd={() => setAddingForId(null)}
                       onEditEntry={(id) => setEditingEntryId(id)}
+                      onEditPerson={() => setEditingPerson(person)}
                       onDeletePerson={() =>
                         startTransition(async () => {
                           await deleteContact(workspaceId, person.id, org.id);
@@ -336,6 +369,7 @@ function PersonRow({
   onStartAdd,
   onCancelAdd,
   onEditEntry,
+  onEditPerson,
   onDeletePerson,
   onDeleteEntry,
 }: {
@@ -352,6 +386,7 @@ function PersonRow({
   onStartAdd: () => void;
   onCancelAdd: () => void;
   onEditEntry: (id: number | null) => void;
+  onEditPerson: () => void;
   onDeletePerson: () => void;
   onDeleteEntry: (id: number) => void;
 }) {
@@ -402,15 +437,15 @@ function PersonRow({
           onClick={(e) => e.stopPropagation()}
         >
           <div className="inline-flex items-center gap-1">
-            {person.email && (
-              <a
-                href={`mailto:${person.email}`}
-                title={person.email}
-                className="rounded-md p-1.5 text-gray-400 hover:bg-purple-50 hover:text-[#4500A0]"
-              >
-                <Mail className="h-3.5 w-3.5" />
-              </a>
-            )}
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={onEditPerson}
+              title={`Edit ${person.name}`}
+              className="rounded-md p-1.5 text-gray-400 hover:bg-purple-50 hover:text-[#4500A0] cursor-pointer"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </button>
             <button
               type="button"
               disabled={isPending}
