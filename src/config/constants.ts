@@ -3,6 +3,7 @@ export const B2B_STATUSES = [
   "Contacted",
   "Replied",
   "Demo scheduled",
+  "Demo completed",
   "Trial started",
   "Converted",
 ] as const;
@@ -22,6 +23,7 @@ export const B2B_STATUS_STYLES: Record<string, string> = {
   Contacted: "bg-indigo-50 text-indigo-700 border-indigo-200",
   Replied: "bg-purple-50 text-[#4500A0] border-purple-200",
   "Demo scheduled": "bg-blue-50 text-blue-700 border-blue-200",
+  "Demo completed": "bg-teal-50 text-teal-700 border-teal-200",
   "Trial started": "bg-amber-50 text-amber-700 border-amber-200",
   Converted: "bg-emerald-50 text-emerald-700 border-emerald-200",
 };
