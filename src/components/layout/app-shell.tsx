@@ -14,7 +14,7 @@ import {
   X,
   LogOut,
 } from "lucide-react";
-import { NeshLogo } from "@/components/nesh-logo";
+import { NeshLogo } from "@/components/brand/nesh-logo";
 import type { SidebarCounts } from "@/lib/counts";
 
 interface AppShellProps {
@@ -116,7 +116,6 @@ export function AppShell({
 
   return (
     <div className="flex min-h-screen bg-[#F8F9FC]">
-      {/* Desktop Sidebar */}
       <aside className="hidden w-60 shrink-0 flex-col border-r border-gray-200 bg-white lg:flex">
         <div className="flex h-14 items-center border-b border-gray-200 px-4">
           <Link href="/">
@@ -126,7 +125,6 @@ export function AppShell({
         {renderNavLinks()}
       </aside>
 
-      {/* Mobile Sidebar Overlay */}
       {mobileOpen && (
         <div className="fixed inset-0 z-40 flex lg:hidden">
           <div
@@ -152,7 +150,6 @@ export function AppShell({
         </div>
       )}
 
-      {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-gray-200 bg-white/95 px-4 backdrop-blur-xs sm:px-6">
           <div className="flex items-center gap-3">

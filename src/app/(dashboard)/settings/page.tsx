@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { auth } from "@/lib/auth";
-import { CrmLayout } from "@/components/crm-layout";
+import { CrmLayout } from "@/components/layout/crm-layout";
 
 export default async function SettingsPage() {
   const session = await auth();

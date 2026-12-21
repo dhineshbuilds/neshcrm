@@ -2,7 +2,7 @@ import { isNotNull, asc } from "drizzle-orm";
 import { CalendarClock } from "lucide-react";
 import { db } from "@/db";
 import { b2bLeads, b2cLeads } from "@/db/schema";
-import { CrmLayout } from "@/components/crm-layout";
+import { CrmLayout } from "@/components/layout/crm-layout";
 
 export default async function FollowupsPage() {
   const [b2b, b2c] = db

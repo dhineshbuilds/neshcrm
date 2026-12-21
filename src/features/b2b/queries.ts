@@ -1,20 +1,33 @@
-import { notFound } from "next/navigation";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { b2bLeads, b2bContacts, activities } from "@/db/schema";
-import { CrmLayout } from "@/components/crm-layout";
-import { B2BOrgDetail } from "@/components/b2b-org-detail";
+import type {
+  B2BContactItem,
+  B2BConversationItem,
+  B2BRow,
+} from "@/features/b2b/types";
 
-export default async function B2BDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id } = await params;
-  const leadId = Number(id);
-  if (!Number.isInteger(leadId) || leadId <= 0 || !db) {
-    notFound();
-  }
+export async function getB2BOrganizations(): Promise<B2BRow[]> {
+  if (!db) return [];
+
+  return db
+    .select({
+      id: b2bLeads.id,
+      organization: b2bLeads.organization,
+      segment: b2bLeads.segment,
+      location: b2bLeads.location,
+      status: b2bLeads.status,
+    })
+    .from(b2bLeads)
+    .orderBy(asc(b2bLeads.id));
+}
+
+export async function getB2BOrganizationDetail(leadId: number): Promise<{
+  org: B2BRow;
+  contacts: B2BContactItem[];
+  conversations: B2BConversationItem[];
+} | null> {
+  if (!db) return null;
 
   const [orgRows, contacts, convs] = await Promise.all([
     db
@@ -59,21 +72,15 @@ export default async function B2BDetailPage({
   ]);
 
   const org = orgRows[0];
-  if (!org) {
-    notFound();
-  }
+  if (!org) return null;
 
-  return (
-    <CrmLayout title={org.organization}>
-      <B2BOrgDetail
-        org={org}
-        contacts={contacts}
-        conversations={convs.map((c) => ({
-          ...c,
-          activityDate: c.activityDate ? c.activityDate.toISOString() : null,
-          createdAt: c.createdAt.toISOString(),
-        }))}
-      />
-    </CrmLayout>
-  );
+  return {
+    org,
+    contacts,
+    conversations: convs.map((c) => ({
+      ...c,
+      activityDate: c.activityDate ? c.activityDate.toISOString() : null,
+      createdAt: c.createdAt.toISOString(),
+    })),
+  };
 }

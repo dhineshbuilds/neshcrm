@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { auth, signIn } from "@/lib/auth";
-import { GoogleSignInButton } from "@/components/google-sign-in-button";
-import { NeshIcon } from "@/components/nesh-logo";
+import { GoogleSignInButton } from "@/features/auth/components/google-sign-in-button";
+import { NeshIcon } from "@/components/brand/nesh-logo";
 
 const ERROR_MESSAGES: Record<string, string> = {
   AccessDenied: "Your account is not authorized to access this CRM.",
@@ -27,9 +27,7 @@ export default async function LoginPage({
 
   return (
     <main className="grid min-h-screen flex-1 lg:grid-cols-[1.1fr_1fr] bg-[#F8F9FC]">
-      {/* Left Brand Showcase (Desktop) */}
       <section className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-gradient-to-br from-[#1B0A38] via-[#3A0C8A] to-[#6D28D9] p-12 text-white">
-        {/* Ambient glows & subtle dot grid */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 opacity-20"
@@ -48,7 +46,6 @@ export default async function LoginPage({
           className="pointer-events-none absolute -bottom-24 -left-24 h-96 w-96 rounded-full bg-[#C4B5FD]/20 blur-3xl"
         />
 
-        {/* Brand Header */}
         <div className="relative z-10 flex items-center gap-3">
           <NeshIcon size={36} className="rounded-xl ring-1 ring-white/20 shadow-lg" />
           <span className="text-lg font-bold tracking-tight">
@@ -56,7 +53,6 @@ export default async function LoginPage({
           </span>
         </div>
 
-        {/* Hero Copy + Glass Preview Card */}
         <div className="relative z-10 max-w-md space-y-8">
           <div className="space-y-4">
             <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-purple-100 backdrop-blur-sm">
@@ -72,7 +68,6 @@ export default async function LoginPage({
             </p>
           </div>
 
-          {/* Mini CRM Preview Card */}
           <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-md shadow-2xl">
             <div className="mb-3 flex items-center justify-between">
               <span className="text-xs font-semibold text-white/90">
@@ -108,9 +103,7 @@ export default async function LoginPage({
                 </span>
               </div>
               <div className="flex items-center justify-between rounded-lg bg-white/8 px-3 py-2 text-xs">
-                <span className="font-medium text-white/90">
-                  Nova Tech
-                </span>
+                <span className="font-medium text-white/90">Nova Tech</span>
                 <span className="rounded-full bg-amber-300/25 px-2 py-0.5 text-[10px] font-semibold text-amber-100">
                   Contacted
                 </span>
@@ -119,7 +112,6 @@ export default async function LoginPage({
           </div>
         </div>
 
-        {/* Bottom Feature Strip */}
         <div className="relative z-10 flex items-center gap-6 text-xs text-purple-200/80">
           <span>Lead Pipelines</span>
           <span aria-hidden="true" className="h-1 w-1 rounded-full bg-purple-300/50" />
@@ -127,9 +119,7 @@ export default async function LoginPage({
         </div>
       </section>
 
-      {/* Right Sign-In Panel */}
       <section className="relative flex flex-col items-center justify-center px-6 py-12 sm:px-12">
-        {/* Subtle mobile/right glow */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute top-0 right-0 h-72 w-72 rounded-full bg-[#7C3AED]/10 blur-3xl"

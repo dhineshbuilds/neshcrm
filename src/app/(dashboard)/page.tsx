@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { db } from "@/db";
 import { b2bLeads, b2cLeads } from "@/db/schema";
-import { CrmLayout } from "@/components/crm-layout";
+import { B2B_STATUSES } from "@/config/constants";
+import { CrmLayout } from "@/components/layout/crm-layout";
 import {
   Building2,
   Users,
@@ -30,15 +31,7 @@ export default async function DashboardPage() {
   const b2cUnpaid = b2c.filter((l) => l.paymentStatus === "Not Paid").length;
   const b2cDuplicates = b2c.filter((l) => l.isDuplicate).length;
 
-  const statusOrder = [
-    "Not contacted",
-    "Contacted",
-    "Replied",
-    "Demo scheduled",
-    "Trial started",
-    "Converted",
-  ];
-  const pipelineCounts = statusOrder.map((status) => ({
+  const pipelineCounts = B2B_STATUSES.map((status) => ({
     status,
     count: b2b.filter((l) => l.status === status).length,
   }));
@@ -57,7 +50,7 @@ export default async function DashboardPage() {
       value: b2bVeryHigh,
       sub: "Very high B2B targets",
       icon: Flame,
-      href: "/b2b?priority=Very+high",
+      href: "/b2b",
       color: "text-rose-600 bg-rose-50",
     },
     {
@@ -79,37 +72,20 @@ export default async function DashboardPage() {
   ];
 
   const attention = [
-    {
-      label: "B2B leads missing email",
-      count: b2bMissingEmail,
-      href: "/b2b",
-    },
+    { label: "B2B leads missing email", count: b2bMissingEmail, href: "/b2b" },
     {
       label: "B2B decision-makers unverified",
       count: b2bUnverified,
       href: "/b2b",
     },
-    {
-      label: "B2C unpaid entries",
-      count: b2cUnpaid,
-      href: "/b2c",
-    },
-    {
-      label: "B2C bounced emails",
-      count: b2cBounced,
-      href: "/b2c",
-    },
-    {
-      label: "B2C duplicate rows flagged",
-      count: b2cDuplicates,
-      href: "/b2c",
-    },
+    { label: "B2C unpaid entries", count: b2cUnpaid, href: "/b2c" },
+    { label: "B2C bounced emails", count: b2cBounced, href: "/b2c" },
+    { label: "B2C duplicate rows flagged", count: b2cDuplicates, href: "/b2c" },
   ];
 
   return (
     <CrmLayout title="Dashboard">
       <div className="mx-auto max-w-6xl space-y-6">
-        {/* KPI Row */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {stats.map((stat) => {
             const Icon = stat.icon;
@@ -137,7 +113,6 @@ export default async function DashboardPage() {
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
-          {/* B2B Pipeline */}
           <section className="rounded-2xl border border-gray-200 bg-white p-5">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-sm font-semibold text-gray-900">
@@ -178,7 +153,6 @@ export default async function DashboardPage() {
             </div>
           </section>
 
-          {/* Needs Attention */}
           <section className="rounded-2xl border border-gray-200 bg-white p-5">
             <div className="mb-4 flex items-center gap-2">
               <AlertCircle className="h-4 w-4 text-amber-500" />

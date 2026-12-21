@@ -17,91 +17,37 @@ import {
   Calendar,
 } from "lucide-react";
 import {
+  B2B_STATUSES,
+  CONVERSATION_TYPES,
+  CONVERSATION_TYPE_STYLES,
+} from "@/config/constants";
+import {
+  formatShortDate,
+  toDateInputValue,
+  todayInputValue,
+} from "@/lib/format";
+import {
   addContact,
   addConversation,
   updateConversation,
   deleteContact,
   deleteConversation,
   updateOrganizationStatus,
-} from "@/app/b2b/[id]/actions";
-
-export interface OrgDetail {
-  id: number;
-  organization: string;
-  segment: string;
-  location: string | null;
-  status: string;
-}
-
-export interface ContactItem {
-  id: number;
-  name: string;
-  role: string | null;
-  email: string | null;
-  phone: string | null;
-  linkedinUrl: string | null;
-  notes: string | null;
-}
-
-export interface ConversationItem {
-  id: number;
-  contactName: string | null;
-  label: string | null;
-  activityDate: string | null;
-  type: string;
-  summary: string;
-  createdAt: string;
-}
-
-const STATUSES = [
-  "Not contacted",
-  "Contacted",
-  "Replied",
-  "Demo scheduled",
-  "Trial started",
-  "Converted",
-];
-
-const CONV_TYPES = [
-  { value: "call", label: "Call" },
-  { value: "email", label: "Email" },
-  { value: "whatsapp", label: "WhatsApp" },
-  { value: "meeting", label: "Meeting" },
-  { value: "note", label: "Note" },
-];
-
-const TYPE_BADGE: Record<string, string> = {
-  call: "bg-blue-50 text-blue-700",
-  email: "bg-purple-50 text-[#4500A0]",
-  whatsapp: "bg-emerald-50 text-emerald-700",
-  meeting: "bg-amber-50 text-amber-700",
-  note: "bg-gray-100 text-gray-700",
-};
-
-function todayInputValue() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function toDateInputValue(iso: string | null, fallbackIso: string) {
-  return (iso ?? fallbackIso).slice(0, 10);
-}
-
-function formatShortDate(iso: string | null, fallbackIso: string) {
-  return new Date(iso ?? fallbackIso).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
+} from "@/features/b2b/actions";
+import type {
+  B2BContactItem,
+  B2BConversationItem,
+  B2BRow,
+} from "@/features/b2b/types";
 
 export function B2BOrgDetail({
   org,
   contacts,
   conversations,
 }: {
-  org: OrgDetail;
-  contacts: ContactItem[];
-  conversations: ConversationItem[];
+  org: B2BRow;
+  contacts: B2BContactItem[];
+  conversations: B2BConversationItem[];
 }) {
   const [showAddPerson, setShowAddPerson] = useState(false);
   const [expandedId, setExpandedId] = useState<number | null>(
@@ -113,7 +59,7 @@ export function B2BOrgDetail({
   const [isPending, startTransition] = useTransition();
 
   const convsByPerson = useMemo(() => {
-    const map = new Map<string, ConversationItem[]>();
+    const map = new Map<string, B2BConversationItem[]>();
     for (const c of conversations) {
       const key = c.contactName ?? "";
       const list = map.get(key) ?? [];
@@ -132,7 +78,6 @@ export function B2BOrgDetail({
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
-      {/* Clean Header (no extra wrapper box) */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <Link
@@ -161,7 +106,7 @@ export function B2BOrgDetail({
             onChange={(e) => handleStatusChange(e.target.value)}
             className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-700 focus:border-[#4500A0] focus:outline-none disabled:opacity-60 cursor-pointer"
           >
-            {STATUSES.map((s) => (
+            {B2B_STATUSES.map((s) => (
               <option key={s} value={s}>
                 {s}
               </option>
@@ -179,7 +124,6 @@ export function B2BOrgDetail({
         </div>
       </div>
 
-      {/* Add Person Modal */}
       {showAddPerson && (
         <div
           role="dialog"
@@ -292,7 +236,6 @@ export function B2BOrgDetail({
         </div>
       )}
 
-      {/* Notion-Style Single Table */}
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -390,8 +333,8 @@ function PersonRow({
 }: {
   serial: number;
   orgId: number;
-  person: ContactItem;
-  entries: ConversationItem[];
+  person: B2BContactItem;
+  entries: B2BConversationItem[];
   isOpen: boolean;
   isAdding: boolean;
   editingEntryId: number | null;
@@ -472,7 +415,6 @@ function PersonRow({
         </td>
       </tr>
 
-      {/* Expanded Sub-row: Follow-ups & Conversation Notes */}
       {isOpen && (
         <tr className="bg-gray-50/60">
           <td colSpan={7} className="px-6 py-4">
@@ -484,7 +426,6 @@ function PersonRow({
                 </p>
               )}
 
-              {/* Saved Entries */}
               {entries.length > 0 && (
                 <div className="divide-y divide-gray-200 overflow-hidden rounded-xl border border-gray-200 bg-white">
                   {entries.map((entry) => {
@@ -527,7 +468,7 @@ function PersonRow({
                               defaultValue={entry.type}
                               className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs focus:border-[#4500A0] focus:outline-none cursor-pointer"
                             >
-                              {CONV_TYPES.map((t) => (
+                              {CONVERSATION_TYPES.map((t) => (
                                 <option key={t.value} value={t.value}>
                                   {t.label}
                                 </option>
@@ -573,7 +514,8 @@ function PersonRow({
                             </span>
                             <span
                               className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${
-                                TYPE_BADGE[entry.type] ?? TYPE_BADGE.note
+                                CONVERSATION_TYPE_STYLES[entry.type] ??
+                                CONVERSATION_TYPE_STYLES.note
                               }`}
                             >
                               {entry.type}
@@ -616,7 +558,6 @@ function PersonRow({
                 </div>
               )}
 
-              {/* Add Entry Form or Single "+ Add entry" Button */}
               {isAdding ? (
                 <form
                   action={async (fd) => {
@@ -650,7 +591,7 @@ function PersonRow({
                       defaultValue="call"
                       className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs focus:border-[#4500A0] focus:bg-white focus:outline-none cursor-pointer"
                     >
-                      {CONV_TYPES.map((t) => (
+                      {CONVERSATION_TYPES.map((t) => (
                         <option key={t.value} value={t.value}>
                           {t.label}
                         </option>

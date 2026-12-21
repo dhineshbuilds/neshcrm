@@ -11,46 +11,18 @@ import {
   X,
   Building2,
 } from "lucide-react";
-import { updateOrganizationStatus } from "@/app/b2b/[id]/actions";
+import {
+  B2B_SEGMENTS,
+  B2B_STATUSES,
+  B2B_STATUS_STYLES,
+} from "@/config/constants";
 import {
   createOrganization,
   updateOrganization,
+  updateOrganizationStatus,
   deleteOrganization,
-} from "@/app/b2b/actions";
-
-export interface B2BRow {
-  id: number;
-  organization: string;
-  segment: string;
-  location: string | null;
-  status: string;
-}
-
-const STATUSES = [
-  "Not contacted",
-  "Contacted",
-  "Replied",
-  "Demo scheduled",
-  "Trial started",
-  "Converted",
-];
-
-const SEGMENT_SUGGESTIONS = [
-  "College",
-  "University",
-  "IT / Startup",
-  "Training institute",
-  "Company",
-];
-
-const STATUS_STYLE: Record<string, string> = {
-  "Not contacted": "bg-gray-100 text-gray-600 border-gray-200",
-  Contacted: "bg-indigo-50 text-indigo-700 border-indigo-200",
-  Replied: "bg-purple-50 text-[#4500A0] border-purple-200",
-  "Demo scheduled": "bg-blue-50 text-blue-700 border-blue-200",
-  "Trial started": "bg-amber-50 text-amber-700 border-amber-200",
-  Converted: "bg-emerald-50 text-emerald-700 border-emerald-200",
-};
+} from "@/features/b2b/actions";
+import type { B2BRow } from "@/features/b2b/types";
 
 export function B2BTable({ rows }: { rows: B2BRow[] }) {
   const [search, setSearch] = useState("");
@@ -93,7 +65,6 @@ export function B2BTable({ rows }: { rows: B2BRow[] }) {
 
   return (
     <div className="space-y-4">
-      {/* Filter Bar + Add Button */}
       <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 sm:flex-row sm:flex-wrap sm:items-center">
         <div className="relative flex-1 min-w-[200px]">
           <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -132,7 +103,6 @@ export function B2BTable({ rows }: { rows: B2BRow[] }) {
         </button>
       </div>
 
-      {/* Add / Edit Modal */}
       {(showAdd || editingRow) && (
         <div
           role="dialog"
@@ -209,7 +179,7 @@ export function B2BTable({ rows }: { rows: B2BRow[] }) {
                     defaultValue={editingRow?.segment ?? "College"}
                     className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-[#4500A0] focus:bg-white focus:outline-none cursor-pointer"
                   >
-                    {SEGMENT_SUGGESTIONS.map((s) => (
+                    {B2B_SEGMENTS.map((s) => (
                       <option key={s} value={s}>
                         {s}
                       </option>
@@ -228,7 +198,7 @@ export function B2BTable({ rows }: { rows: B2BRow[] }) {
                     }
                     className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-[#4500A0] focus:bg-white focus:outline-none cursor-pointer"
                   >
-                    {STATUSES.map((s) => (
+                    {B2B_STATUSES.map((s) => (
                       <option key={s} value={s}>
                         {s}
                       </option>
@@ -272,7 +242,6 @@ export function B2BTable({ rows }: { rows: B2BRow[] }) {
         </div>
       )}
 
-      {/* Delete Confirm Modal */}
       {deletingRow && (
         <div
           role="dialog"
@@ -320,7 +289,6 @@ export function B2BTable({ rows }: { rows: B2BRow[] }) {
         </div>
       )}
 
-      {/* Table */}
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -365,10 +333,11 @@ export function B2BTable({ rows }: { rows: B2BRow[] }) {
                         }
                         aria-label={`Status for ${row.organization}`}
                         className={`rounded-full border px-2.5 py-1 text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-[#4500A0]/25 cursor-pointer disabled:opacity-60 ${
-                          STATUS_STYLE[status] ?? STATUS_STYLE["Not contacted"]
+                          B2B_STATUS_STYLES[status] ??
+                          B2B_STATUS_STYLES["Not contacted"]
                         }`}
                       >
-                        {STATUSES.map((s) => (
+                        {B2B_STATUSES.map((s) => (
                           <option
                             key={s}
                             value={s}

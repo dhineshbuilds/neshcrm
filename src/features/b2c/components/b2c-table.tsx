@@ -2,34 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { Search, Mail, MessageCircle } from "lucide-react";
-
-export interface B2CRow {
-  id: number;
-  fullName: string;
-  registerNumber: string | null;
-  isDuplicate: boolean;
-  email: string | null;
-  phone: string | null;
-  organization: string | null;
-  department: string | null;
-  yearOfStudy: string | null;
-  program: string | null;
-  paymentStatus: string;
-  outreachStatus: string;
-}
-
-const PAYMENT_STYLE: Record<string, string> = {
-  Cash: "bg-emerald-50 text-emerald-700",
-  GPay: "bg-emerald-50 text-emerald-700",
-  "Not Paid": "bg-rose-50 text-rose-700",
-};
-
-const OUTREACH_STYLE: Record<string, string> = {
-  Delivered: "bg-emerald-50 text-emerald-700",
-  Bounced: "bg-rose-50 text-rose-700",
-  "Skipped (Typo)": "bg-amber-50 text-amber-700",
-  "Not contacted": "bg-gray-100 text-gray-600",
-};
+import {
+  B2C_OUTREACH_STYLES,
+  B2C_PAYMENT_STYLES,
+} from "@/config/constants";
+import { toWhatsAppUrl } from "@/lib/format";
+import type { B2CRow } from "@/features/b2c/types";
 
 export function B2CTable({ rows }: { rows: B2CRow[] }) {
   const [search, setSearch] = useState("");
@@ -61,15 +39,8 @@ export function B2CTable({ rows }: { rows: B2CRow[] }) {
     });
   }, [rows, search, payment, outreach, duplicatesOnly]);
 
-  const toWhatsApp = (phone: string) => {
-    const digits = phone.replace(/\D/g, "");
-    const num = digits.length === 10 ? `91${digits}` : digits;
-    return `https://wa.me/${num}`;
-  };
-
   return (
     <div className="space-y-4">
-      {/* Filter Bar */}
       <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 sm:flex-row sm:flex-wrap sm:items-center">
         <div className="relative flex-1 min-w-[200px]">
           <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -120,7 +91,6 @@ export function B2CTable({ rows }: { rows: B2CRow[] }) {
         </span>
       </div>
 
-      {/* Table */}
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -169,7 +139,7 @@ export function B2CTable({ rows }: { rows: B2CRow[] }) {
                   <td className="px-4 py-3 whitespace-nowrap">
                     <span
                       className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        PAYMENT_STYLE[row.paymentStatus] ??
+                        B2C_PAYMENT_STYLES[row.paymentStatus] ??
                         "bg-gray-100 text-gray-600"
                       }`}
                     >
@@ -179,8 +149,8 @@ export function B2CTable({ rows }: { rows: B2CRow[] }) {
                   <td className="px-4 py-3 whitespace-nowrap">
                     <span
                       className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        OUTREACH_STYLE[row.outreachStatus] ??
-                        OUTREACH_STYLE["Not contacted"]
+                        B2C_OUTREACH_STYLES[row.outreachStatus] ??
+                        B2C_OUTREACH_STYLES["Not contacted"]
                       }`}
                     >
                       {row.outreachStatus}
@@ -199,7 +169,7 @@ export function B2CTable({ rows }: { rows: B2CRow[] }) {
                       )}
                       {row.phone && (
                         <a
-                          href={toWhatsApp(row.phone)}
+                          href={toWhatsAppUrl(row.phone)}
                           target="_blank"
                           rel="noreferrer"
                           title={`WhatsApp ${row.phone}`}
