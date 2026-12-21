@@ -42,17 +42,38 @@ export const CONVERSATION_TYPE_STYLES: Record<string, string> = {
   note: "bg-gray-100 text-gray-700",
 };
 
+export const B2C_PAYMENT_OPTIONS = [
+  "Not Paid",
+  "Paid",
+  "Cash",
+  "GPay",
+] as const;
+
 export const B2C_PAYMENT_STYLES: Record<string, string> = {
-  Cash: "bg-emerald-50 text-emerald-700",
-  GPay: "bg-emerald-50 text-emerald-700",
-  "Not Paid": "bg-rose-50 text-rose-700",
+  Paid: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  Cash: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  GPay: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  "Not Paid": "bg-rose-50 text-rose-700 border-rose-200",
 };
 
+export const B2C_STATUSES = [
+  "Not contacted",
+  "Contacted",
+  "Replied",
+  "Interested",
+  "Converted",
+  "Bounced",
+] as const;
+
 export const B2C_OUTREACH_STYLES: Record<string, string> = {
-  Delivered: "bg-emerald-50 text-emerald-700",
-  Bounced: "bg-rose-50 text-rose-700",
-  "Skipped (Typo)": "bg-amber-50 text-amber-700",
-  "Not contacted": "bg-gray-100 text-gray-600",
+  "Not contacted": "bg-gray-100 text-gray-600 border-gray-200",
+  Contacted: "bg-indigo-50 text-indigo-700 border-indigo-200",
+  Replied: "bg-purple-50 text-[#4500A0] border-purple-200",
+  Interested: "bg-blue-50 text-blue-700 border-blue-200",
+  Converted: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  Delivered: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  Bounced: "bg-rose-50 text-rose-700 border-rose-200",
+  "Skipped (Typo)": "bg-amber-50 text-amber-700 border-amber-200",
 };
 
 export const WORKSPACE_ROLES = ["owner", "admin", "editor", "viewer"] as const;
