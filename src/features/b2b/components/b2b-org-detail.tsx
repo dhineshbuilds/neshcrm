@@ -19,6 +19,7 @@ import {
 import {
   B2B_STATUSES,
   CONVERSATION_TYPES,
+  CONVERSATION_TYPE_LABELS,
   CONVERSATION_TYPE_STYLES,
 } from "@/config/constants";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -523,17 +524,19 @@ function PersonRow({
                       >
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-semibold text-gray-900">
-                              {entry.label || `${entry.type} note`}
-                            </span>
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${
-                                CONVERSATION_TYPE_STYLES[entry.type] ??
-                                CONVERSATION_TYPE_STYLES.note
-                              }`}
-                            >
-                              {entry.type}
-                            </span>
+                              <span className="text-xs font-semibold text-gray-900">
+                                {entry.label ||
+                                  `${CONVERSATION_TYPE_LABELS[entry.type] ?? entry.type} note`}
+                              </span>
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                  CONVERSATION_TYPE_STYLES[entry.type] ??
+                                  CONVERSATION_TYPE_STYLES.note
+                                }`}
+                              >
+                                {CONVERSATION_TYPE_LABELS[entry.type] ??
+                                  entry.type}
+                              </span>
                             <span className="inline-flex items-center gap-1 text-[11px] text-gray-400 tabular-nums">
                               <Calendar className="h-3 w-3" />
                               {formatShortDate(

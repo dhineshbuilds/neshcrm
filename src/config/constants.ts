@@ -30,15 +30,28 @@ export const CONVERSATION_TYPES = [
   { value: "call", label: "Call" },
   { value: "email", label: "Email" },
   { value: "whatsapp", label: "WhatsApp" },
-  { value: "meeting", label: "Meeting" },
+  { value: "online_meeting", label: "Online Meeting" },
+  { value: "onsite_meeting", label: "On-site Meeting" },
   { value: "note", label: "Note" },
 ] as const;
+
+export const CONVERSATION_TYPE_LABELS: Record<string, string> = {
+  call: "Call",
+  email: "Email",
+  whatsapp: "WhatsApp",
+  meeting: "Meeting",
+  online_meeting: "Online Meeting",
+  onsite_meeting: "On-site Meeting",
+  note: "Note",
+};
 
 export const CONVERSATION_TYPE_STYLES: Record<string, string> = {
   call: "bg-blue-50 text-blue-700",
   email: "bg-purple-50 text-[#4500A0]",
   whatsapp: "bg-emerald-50 text-emerald-700",
   meeting: "bg-amber-50 text-amber-700",
+  online_meeting: "bg-sky-50 text-sky-700",
+  onsite_meeting: "bg-amber-50 text-amber-700",
   note: "bg-gray-100 text-gray-700",
 };
 
