@@ -56,6 +56,22 @@ export const B2C_PAYMENT_STYLES: Record<string, string> = {
   "Not Paid": "bg-rose-50 text-rose-700 border-rose-200",
 };
 
+export const B2C_CATEGORIES = [
+  "Student",
+  "Professional",
+  "Freelancer",
+  "Founder",
+  "Other",
+] as const;
+
+export const B2C_CATEGORY_STYLES: Record<string, string> = {
+  Student: "bg-sky-50 text-sky-700",
+  Professional: "bg-indigo-50 text-indigo-700",
+  Freelancer: "bg-amber-50 text-amber-700",
+  Founder: "bg-purple-50 text-[#4500A0]",
+  Other: "bg-gray-100 text-gray-600",
+};
+
 export const B2C_STATUSES = [
   "Not contacted",
   "Contacted",

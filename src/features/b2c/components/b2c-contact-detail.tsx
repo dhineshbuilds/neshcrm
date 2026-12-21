@@ -13,6 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import {
+  B2C_CATEGORY_STYLES,
   B2C_STATUSES,
   CONVERSATION_TYPES,
   CONVERSATION_TYPE_STYLES,
@@ -56,9 +57,21 @@ export function B2CContactDetail({
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to B2C
           </Link>
-          <h2 className="text-xl font-bold tracking-tight text-gray-900">
-            {contact.fullName}
-          </h2>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-xl font-bold tracking-tight text-gray-900">
+              {contact.fullName}
+            </h2>
+            {contact.program && (
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                  B2C_CATEGORY_STYLES[contact.program] ??
+                  B2C_CATEGORY_STYLES.Other
+                }`}
+              >
+                {contact.program}
+              </span>
+            )}
+          </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
             {contact.phone && (
               <span className="inline-flex items-center gap-1">

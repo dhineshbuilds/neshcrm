@@ -14,6 +14,8 @@ import {
   Mail,
 } from "lucide-react";
 import {
+  B2C_CATEGORIES,
+  B2C_CATEGORY_STYLES,
   B2C_OUTREACH_STYLES,
   B2C_STATUSES,
 } from "@/config/constants";
@@ -33,6 +35,7 @@ export function B2CTable({
   rows: B2CRow[];
 }) {
   const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [localStatus, setLocalStatus] = useState<Record<number, string>>({});
   const [showAdd, setShowAdd] = useState(false);
@@ -46,6 +49,9 @@ export function B2CTable({
     const q = search.trim().toLowerCase();
     return rows.filter((r) => {
       const status = localStatus[r.id] ?? r.outreachStatus;
+      if (categoryFilter !== "All" && (r.program || "Other") !== categoryFilter) {
+        return false;
+      }
       if (statusFilter !== "All" && status !== statusFilter) return false;
       if (q) {
         const hay = [r.fullName, r.phone, r.email, r.organization, r.program]
@@ -56,7 +62,7 @@ export function B2CTable({
       }
       return true;
     });
-  }, [rows, search, statusFilter, localStatus]);
+  }, [rows, search, categoryFilter, statusFilter, localStatus]);
 
   return (
     <div className="space-y-4">
@@ -72,6 +78,19 @@ export function B2CTable({
             className="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pr-3 pl-9 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#4500A0] focus:bg-white focus:outline-none"
           />
         </div>
+
+        <select
+          value={categoryFilter}
+          onChange={(e) => setCategoryFilter(e.target.value)}
+          className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 focus:border-[#4500A0] focus:outline-none"
+        >
+          <option value="All">All categories</option>
+          {B2C_CATEGORIES.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
 
         <select
           value={statusFilter}
@@ -208,14 +227,19 @@ export function B2CTable({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-medium text-gray-700">
-                    Program / Interest
+                    Category
                   </label>
-                  <input
+                  <select
                     name="program"
-                    defaultValue={editingRow?.program ?? ""}
-                    placeholder="Optional"
-                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#4500A0] focus:bg-white focus:outline-none"
-                  />
+                    defaultValue={editingRow?.program ?? "Student"}
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-[#4500A0] focus:bg-white focus:outline-none cursor-pointer"
+                  >
+                    {B2C_CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
@@ -330,7 +354,7 @@ export function B2CTable({
               <tr className="divide-x divide-gray-200">
                 <th className="w-14 px-3 py-3 text-center">S.No</th>
                 <th className="px-4 py-3">Name</th>
-                <th className="px-4 py-3">Contact</th>
+                <th className="px-4 py-3">Category</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="w-28 px-3 py-3 text-center">Actions</th>
                 <th className="w-16 px-3 py-3 text-center">Open</th>
@@ -354,30 +378,36 @@ export function B2CTable({
                       >
                         {row.fullName}
                       </Link>
-                      {(row.organization || row.program) && (
-                        <div className="text-xs text-gray-400">
-                          {[row.organization, row.program]
-                            .filter(Boolean)
-                            .join(" · ")}
+                      {(row.phone || row.email) && (
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-gray-400">
+                          {row.phone && (
+                            <span className="inline-flex items-center gap-1">
+                              <Phone className="h-3 w-3" />
+                              {row.phone}
+                            </span>
+                          )}
+                          {row.email && (
+                            <span className="inline-flex items-center gap-1">
+                              <Mail className="h-3 w-3" />
+                              {row.email}
+                            </span>
+                          )}
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-xs text-gray-600">
-                      <div className="flex flex-col gap-0.5">
-                        {row.phone && (
-                          <span className="inline-flex items-center gap-1">
-                            <Phone className="h-3 w-3 text-gray-400" />
-                            {row.phone}
-                          </span>
-                        )}
-                        {row.email && (
-                          <span className="inline-flex items-center gap-1">
-                            <Mail className="h-3 w-3 text-gray-400" />
-                            {row.email}
-                          </span>
-                        )}
-                        {!row.phone && !row.email && "—"}
-                      </div>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      {row.program ? (
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                            B2C_CATEGORY_STYLES[row.program] ??
+                            B2C_CATEGORY_STYLES.Other
+                          }`}
+                        >
+                          {row.program}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-gray-400">—</span>
+                      )}
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <select
