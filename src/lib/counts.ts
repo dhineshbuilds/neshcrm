@@ -1,4 +1,4 @@
-import { count, lte, and, isNotNull } from "drizzle-orm";
+import { count, lte, and, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
 import { b2bLeads, b2cLeads } from "@/db/schema";
 
@@ -8,8 +8,8 @@ export interface SidebarCounts {
   followups: number;
 }
 
-export async function getSidebarCounts(): Promise<SidebarCounts> {
-  if (!db) {
+export async function getSidebarCounts(userId: string): Promise<SidebarCounts> {
+  if (!db || !userId) {
     return { b2b: 0, b2c: 0, followups: 0 };
   }
 
@@ -17,13 +17,20 @@ export async function getSidebarCounts(): Promise<SidebarCounts> {
   endOfToday.setHours(23, 59, 59, 999);
 
   const [b2bRes, b2cRes, b2bDueRes, b2cDueRes] = await Promise.all([
-    db.select({ value: count() }).from(b2bLeads),
-    db.select({ value: count() }).from(b2cLeads),
+    db
+      .select({ value: count() })
+      .from(b2bLeads)
+      .where(eq(b2bLeads.userId, userId)),
+    db
+      .select({ value: count() })
+      .from(b2cLeads)
+      .where(eq(b2cLeads.userId, userId)),
     db
       .select({ value: count() })
       .from(b2bLeads)
       .where(
         and(
+          eq(b2bLeads.userId, userId),
           isNotNull(b2bLeads.nextFollowupAt),
           lte(b2bLeads.nextFollowupAt, endOfToday)
         )
@@ -33,6 +40,7 @@ export async function getSidebarCounts(): Promise<SidebarCounts> {
       .from(b2cLeads)
       .where(
         and(
+          eq(b2cLeads.userId, userId),
           isNotNull(b2cLeads.nextFollowupAt),
           lte(b2cLeads.nextFollowupAt, endOfToday)
         )

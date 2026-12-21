@@ -38,5 +38,20 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       const email = user.email?.toLowerCase();
       return Boolean(email && allowedEmails.includes(email));
     },
+    session({ session, user, token }) {
+      if (session.user) {
+        session.user.id = user?.id ?? (typeof token?.sub === "string" ? token.sub : "");
+      }
+      return session;
+    },
   },
 });
+
+export async function requireUserId(): Promise<string> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+  return userId;
+}

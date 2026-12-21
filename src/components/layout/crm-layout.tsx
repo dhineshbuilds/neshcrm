@@ -11,11 +11,12 @@ export async function CrmLayout({
   children: React.ReactNode;
 }) {
   const session = await auth();
-  if (!session?.user) {
+  const userId = session?.user?.id;
+  if (!session?.user || !userId) {
     redirect("/login");
   }
 
-  const counts = await getSidebarCounts();
+  const counts = await getSidebarCounts(userId);
 
   async function handleSignOut() {
     "use server";

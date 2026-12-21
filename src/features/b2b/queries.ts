@@ -7,8 +7,8 @@ import type {
   B2BRow,
 } from "@/features/b2b/types";
 
-export async function getB2BOrganizations(): Promise<B2BRow[]> {
-  if (!db) return [];
+export async function getB2BOrganizations(userId: string): Promise<B2BRow[]> {
+  if (!db || !userId) return [];
 
   return db
     .select({
@@ -19,28 +19,36 @@ export async function getB2BOrganizations(): Promise<B2BRow[]> {
       status: b2bLeads.status,
     })
     .from(b2bLeads)
+    .where(eq(b2bLeads.userId, userId))
     .orderBy(asc(b2bLeads.id));
 }
 
-export async function getB2BOrganizationDetail(leadId: number): Promise<{
+export async function getB2BOrganizationDetail(
+  userId: string,
+  leadId: number
+): Promise<{
   org: B2BRow;
   contacts: B2BContactItem[];
   conversations: B2BConversationItem[];
 } | null> {
-  if (!db) return null;
+  if (!db || !userId) return null;
 
-  const [orgRows, contacts, convs] = await Promise.all([
-    db
-      .select({
-        id: b2bLeads.id,
-        organization: b2bLeads.organization,
-        segment: b2bLeads.segment,
-        location: b2bLeads.location,
-        status: b2bLeads.status,
-      })
-      .from(b2bLeads)
-      .where(eq(b2bLeads.id, leadId))
-      .limit(1),
+  const orgRows = await db
+    .select({
+      id: b2bLeads.id,
+      organization: b2bLeads.organization,
+      segment: b2bLeads.segment,
+      location: b2bLeads.location,
+      status: b2bLeads.status,
+    })
+    .from(b2bLeads)
+    .where(and(eq(b2bLeads.id, leadId), eq(b2bLeads.userId, userId)))
+    .limit(1);
+
+  const org = orgRows[0];
+  if (!org) return null;
+
+  const [contacts, convs] = await Promise.all([
     db
       .select({
         id: b2bContacts.id,
@@ -66,13 +74,14 @@ export async function getB2BOrganizationDetail(leadId: number): Promise<{
       })
       .from(activities)
       .where(
-        and(eq(activities.entityType, "b2b"), eq(activities.entityId, leadId))
+        and(
+          eq(activities.userId, userId),
+          eq(activities.entityType, "b2b"),
+          eq(activities.entityId, leadId)
+        )
       )
       .orderBy(desc(activities.activityDate), desc(activities.createdAt)),
   ]);
-
-  const org = orgRows[0];
-  if (!org) return null;
 
   return {
     org,

@@ -1,10 +1,18 @@
-import { isNotNull, asc } from "drizzle-orm";
+import { redirect } from "next/navigation";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { CalendarClock } from "lucide-react";
 import { db } from "@/db";
 import { b2bLeads, b2cLeads } from "@/db/schema";
+import { auth } from "@/lib/auth";
 import { CrmLayout } from "@/components/layout/crm-layout";
 
 export default async function FollowupsPage() {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) {
+    redirect("/login");
+  }
+
   const [b2b, b2c] = db
     ? await Promise.all([
         db
@@ -15,7 +23,12 @@ export default async function FollowupsPage() {
             due: b2bLeads.nextFollowupAt,
           })
           .from(b2bLeads)
-          .where(isNotNull(b2bLeads.nextFollowupAt))
+          .where(
+            and(
+              eq(b2bLeads.userId, userId),
+              isNotNull(b2bLeads.nextFollowupAt)
+            )
+          )
           .orderBy(asc(b2bLeads.nextFollowupAt)),
         db
           .select({
@@ -25,7 +38,12 @@ export default async function FollowupsPage() {
             due: b2cLeads.nextFollowupAt,
           })
           .from(b2cLeads)
-          .where(isNotNull(b2cLeads.nextFollowupAt))
+          .where(
+            and(
+              eq(b2cLeads.userId, userId),
+              isNotNull(b2cLeads.nextFollowupAt)
+            )
+          )
           .orderBy(asc(b2cLeads.nextFollowupAt)),
       ])
     : [[], []];

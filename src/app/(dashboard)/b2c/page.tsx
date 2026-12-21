@@ -1,9 +1,17 @@
+import { redirect } from "next/navigation";
+import { auth } from "@/lib/auth";
 import { CrmLayout } from "@/components/layout/crm-layout";
 import { getB2CContacts } from "@/features/b2c/queries";
 import { B2CTable } from "@/features/b2c/components/b2c-table";
 
 export default async function B2CPage() {
-  const rows = await getB2CContacts();
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) {
+    redirect("/login");
+  }
+
+  const rows = await getB2CContacts(userId);
 
   return (
     <CrmLayout title="B2C">

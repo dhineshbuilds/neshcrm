@@ -1,6 +1,9 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { b2bLeads, b2cLeads } from "@/db/schema";
+import { auth } from "@/lib/auth";
 import { B2B_STATUSES } from "@/config/constants";
 import { CrmLayout } from "@/components/layout/crm-layout";
 import {
@@ -13,8 +16,17 @@ import {
 } from "lucide-react";
 
 export default async function DashboardPage() {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) {
+    redirect("/login");
+  }
+
   const [b2b, b2c] = db
-    ? await Promise.all([db.select().from(b2bLeads), db.select().from(b2cLeads)])
+    ? await Promise.all([
+        db.select().from(b2bLeads).where(eq(b2bLeads.userId, userId)),
+        db.select().from(b2cLeads).where(eq(b2cLeads.userId, userId)),
+      ])
     : [[], []];
 
   const b2bVeryHigh = b2b.filter((l) => l.priority === "Very high").length;

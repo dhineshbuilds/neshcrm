@@ -7,14 +7,34 @@ import path from "node:path";
 import * as XLSX from "xlsx";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
-import { b2bLeads, b2cLeads } from "./schema";
+import { eq } from "drizzle-orm";
+import { b2bLeads, b2cLeads, users } from "./schema";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
   throw new Error("DATABASE_URL is missing in .env.local");
 }
 
+const seedOwnerEmail = process.env.SEED_OWNER_EMAIL?.trim().toLowerCase();
+if (!seedOwnerEmail) {
+  throw new Error(
+    "Set SEED_OWNER_EMAIL (e.g. dhineshbuilder@gmail.com) before running seed."
+  );
+}
+
 const db = drizzle(neon(connectionString));
+
+async function getOwnerUserId(): Promise<string> {
+  const rows = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.email, seedOwnerEmail!))
+    .limit(1);
+  if (!rows[0]) {
+    throw new Error(`No user found for SEED_OWNER_EMAIL=${seedOwnerEmail}`);
+  }
+  return rows[0].id;
+}
 
 const ROOT_DIR = path.resolve(process.cwd(), "..");
 const B2B_FILE = path.join(ROOT_DIR, "MyGyan_50_Regional_B2B_Leads.xlsx");
@@ -100,7 +120,7 @@ function parseCsvRows(filePath: string): Record<string, string>[] {
   });
 }
 
-async function seedB2B() {
+async function seedB2B(userId: string) {
   if (!fs.existsSync(B2B_FILE)) {
     console.log("B2B file not found, skipping:", B2B_FILE);
     return;
@@ -134,6 +154,7 @@ async function seedB2B() {
     await db
       .insert(b2bLeads)
       .values({
+        userId,
         sourceKey: `b2b-${idVal}`,
         organization: org,
         segment: cleanValue(r[2]) ?? "Company",
@@ -150,7 +171,9 @@ async function seedB2B() {
         reasonForTargeting: cleanValue(r[9]),
         notes: cleanValue(r[14]),
       })
-      .onConflictDoNothing({ target: b2bLeads.sourceKey });
+      .onConflictDoNothing({
+        target: [b2bLeads.userId, b2bLeads.sourceKey],
+      });
 
     count++;
   }
@@ -158,7 +181,7 @@ async function seedB2B() {
   console.log(`B2B seeded: ${count} rows processed`);
 }
 
-async function seedB2C() {
+async function seedB2C(userId: string) {
   if (!fs.existsSync(B2C_FILE)) {
     console.log("B2C file not found, skipping:", B2C_FILE);
     return;
@@ -250,6 +273,7 @@ async function seedB2C() {
     await db
       .insert(b2cLeads)
       .values({
+        userId,
         sourceKey: `b2c-row-${rowNum}`,
         fullName,
         registerNumber: reg,
@@ -268,7 +292,9 @@ async function seedB2C() {
         gmailMessageId: sendInfo?.messageId ?? null,
         lastContactAt,
       })
-      .onConflictDoNothing({ target: b2cLeads.sourceKey });
+      .onConflictDoNothing({
+        target: [b2cLeads.userId, b2cLeads.sourceKey],
+      });
 
     count++;
   }
@@ -277,8 +303,9 @@ async function seedB2C() {
 }
 
 async function main() {
-  await seedB2B();
-  await seedB2C();
+  const ownerId = await getOwnerUserId();
+  await seedB2B(ownerId);
+  await seedB2C(ownerId);
   console.log("Seed complete.");
 }
 
