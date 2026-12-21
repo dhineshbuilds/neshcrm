@@ -1,69 +1,209 @@
-import Image from "next/image";
+import Link from "next/link";
+import { db } from "@/db";
+import { b2bLeads, b2cLeads } from "@/db/schema";
+import { CrmLayout } from "@/components/crm-layout";
+import {
+  Building2,
+  Users,
+  CheckCircle2,
+  AlertCircle,
+  ArrowRight,
+  Flame,
+} from "lucide-react";
 
-export default function Home() {
+export default async function DashboardPage() {
+  const [b2b, b2c] = db
+    ? await Promise.all([db.select().from(b2bLeads), db.select().from(b2cLeads)])
+    : [[], []];
+
+  const b2bVeryHigh = b2b.filter((l) => l.priority === "Very high").length;
+  const b2bMissingEmail = b2b.filter((l) => !l.email).length;
+  const b2bUnverified = b2b.filter((l) => !l.contactVerified).length;
+
+  const b2cUniqueRegs = new Set(
+    b2c.map((l) => l.registerNumber).filter(Boolean)
+  ).size;
+  const b2cDelivered = b2c.filter(
+    (l) => l.outreachStatus === "Delivered"
+  ).length;
+  const b2cBounced = b2c.filter((l) => l.outreachStatus === "Bounced").length;
+  const b2cUnpaid = b2c.filter((l) => l.paymentStatus === "Not Paid").length;
+  const b2cDuplicates = b2c.filter((l) => l.isDuplicate).length;
+
+  const statusOrder = [
+    "Not contacted",
+    "Contacted",
+    "Replied",
+    "Demo scheduled",
+    "Trial started",
+    "Converted",
+  ];
+  const pipelineCounts = statusOrder.map((status) => ({
+    status,
+    count: b2b.filter((l) => l.status === status).length,
+  }));
+
+  const stats = [
+    {
+      label: "B2B Leads",
+      value: b2b.length,
+      sub: `${b2b.filter((l) => l.status !== "Not contacted").length} contacted`,
+      icon: Building2,
+      href: "/b2b",
+      color: "text-[#4500A0] bg-[#F3ECFF]",
+    },
+    {
+      label: "High Priority",
+      value: b2bVeryHigh,
+      sub: "Very high B2B targets",
+      icon: Flame,
+      href: "/b2b?priority=Very+high",
+      color: "text-rose-600 bg-rose-50",
+    },
+    {
+      label: "B2C Contacts",
+      value: b2c.length,
+      sub: `${b2cUniqueRegs || b2c.length} unique records`,
+      icon: Users,
+      href: "/b2c",
+      color: "text-indigo-600 bg-indigo-50",
+    },
+    {
+      label: "Delivered Emails",
+      value: b2cDelivered,
+      sub: `${b2cBounced} bounced`,
+      icon: CheckCircle2,
+      href: "/b2c",
+      color: "text-emerald-600 bg-emerald-50",
+    },
+  ];
+
+  const attention = [
+    {
+      label: "B2B leads missing email",
+      count: b2bMissingEmail,
+      href: "/b2b",
+    },
+    {
+      label: "B2B decision-makers unverified",
+      count: b2bUnverified,
+      href: "/b2b",
+    },
+    {
+      label: "B2C unpaid entries",
+      count: b2cUnpaid,
+      href: "/b2c",
+    },
+    {
+      label: "B2C bounced emails",
+      count: b2cBounced,
+      href: "/b2c",
+    },
+    {
+      label: "B2C duplicate rows flagged",
+      count: b2cDuplicates,
+      href: "/b2c",
+    },
+  ];
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <CrmLayout title="Dashboard">
+      <div className="mx-auto max-w-6xl space-y-6">
+        {/* KPI Row */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {stats.map((stat) => {
+            const Icon = stat.icon;
+            return (
+              <Link
+                key={stat.label}
+                href={stat.href}
+                className="group rounded-2xl border border-gray-200 bg-white p-5 transition hover:border-[#4500A0]/30 hover:shadow-xs"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-gray-500">
+                    {stat.label}
+                  </span>
+                  <span className={`rounded-lg p-2 ${stat.color}`}>
+                    <Icon className="h-4 w-4" />
+                  </span>
+                </div>
+                <p className="mt-3 text-2xl font-bold tabular-nums text-gray-900">
+                  {stat.value}
+                </p>
+                <p className="mt-1 text-xs text-gray-500">{stat.sub}</p>
+              </Link>
+            );
+          })}
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
+          {/* B2B Pipeline */}
+          <section className="rounded-2xl border border-gray-200 bg-white p-5">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-gray-900">
+                B2B Pipeline
+              </h2>
+              <Link
+                href="/b2b"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#4500A0] hover:underline"
+              >
+                Open B2B
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+
+            <div className="space-y-3">
+              {pipelineCounts.map((row) => {
+                const pct =
+                  b2b.length > 0 ? Math.round((row.count / b2b.length) * 100) : 0;
+                return (
+                  <div key={row.status} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-gray-700">
+                        {row.status}
+                      </span>
+                      <span className="tabular-nums text-gray-500">
+                        {row.count} ({pct}%)
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-[#4500A0] to-[#7C3AED] transition-all"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Needs Attention */}
+          <section className="rounded-2xl border border-gray-200 bg-white p-5">
+            <div className="mb-4 flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 text-amber-500" />
+              <h2 className="text-sm font-semibold text-gray-900">
+                Needs Attention
+              </h2>
+            </div>
+
+            <div className="divide-y divide-gray-100">
+              {attention.map((item) => (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  className="flex items-center justify-between py-2.5 text-sm transition hover:text-[#4500A0]"
+                >
+                  <span className="text-gray-600">{item.label}</span>
+                  <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-gray-800">
+                    {item.count}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
         </div>
-      </main>
-    </div>
+      </div>
+    </CrmLayout>
   );
 }
