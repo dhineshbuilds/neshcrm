@@ -1,19 +1,31 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
-import { db } from "@/db";
-import { b2bLeads, b2cLeads } from "@/db/schema";
-import { getSession } from "@/lib/auth";
-import { B2B_STATUSES } from "@/config/constants";
-import { getWorkspaceRole } from "@/lib/workspace-access";
+import { and, count, desc, eq } from "drizzle-orm";
 import {
   Building2,
   Users,
-  CheckCircle2,
-  AlertCircle,
+  UserCheck,
+  MessageSquare,
   ArrowRight,
-  Flame,
+  Calendar,
 } from "lucide-react";
+import { db } from "@/db";
+import {
+  activities,
+  b2bContacts,
+  b2bLeads,
+  b2cLeads,
+} from "@/db/schema";
+import { getSession } from "@/lib/auth";
+import {
+  B2B_STATUSES,
+  B2B_STATUS_STYLES,
+  B2C_STATUSES,
+  B2C_OUTREACH_STYLES,
+  CONVERSATION_TYPE_LABELS,
+  CONVERSATION_TYPE_STYLES,
+} from "@/config/constants";
+import { getWorkspaceRole } from "@/lib/workspace-access";
 
 export default async function WorkspaceDashboardPage({
   params,
@@ -37,96 +49,112 @@ export default async function WorkspaceDashboardPage({
     notFound();
   }
 
-  const [b2b, b2c] = db
+  const [b2b, b2c, peopleCountRes, totalActivitiesRes, recentActivities] = db
     ? await Promise.all([
         db
-          .select()
+          .select({
+            id: b2bLeads.id,
+            organization: b2bLeads.organization,
+            status: b2bLeads.status,
+          })
           .from(b2bLeads)
           .where(eq(b2bLeads.workspaceId, workspaceId)),
         db
-          .select()
+          .select({
+            id: b2cLeads.id,
+            fullName: b2cLeads.fullName,
+            outreachStatus: b2cLeads.outreachStatus,
+          })
           .from(b2cLeads)
           .where(eq(b2cLeads.workspaceId, workspaceId)),
+        db
+          .select({ value: count() })
+          .from(b2bContacts)
+          .innerJoin(b2bLeads, eq(b2bContacts.b2bLeadId, b2bLeads.id))
+          .where(eq(b2bLeads.workspaceId, workspaceId)),
+        db
+          .select({ value: count() })
+          .from(activities)
+          .where(eq(activities.workspaceId, workspaceId)),
+        db
+          .select({
+            id: activities.id,
+            entityType: activities.entityType,
+            entityId: activities.entityId,
+            contactName: activities.contactName,
+            label: activities.label,
+            type: activities.type,
+            activityDate: activities.activityDate,
+            createdAt: activities.createdAt,
+            summary: activities.summary,
+          })
+          .from(activities)
+          .where(
+            and(eq(activities.workspaceId, workspaceId))
+          )
+          .orderBy(desc(activities.activityDate), desc(activities.createdAt))
+          .limit(6),
       ])
-    : [[], []];
+    : [[], [], [{ value: 0 }], [{ value: 0 }], []];
 
   const base = `/w/${workspaceId}`;
-  const b2bVeryHigh = b2b.filter((l) => l.priority === "Very high").length;
-  const b2bMissingEmail = b2b.filter((l) => !l.email).length;
-  const b2bUnverified = b2b.filter((l) => !l.contactVerified).length;
+  const b2bPeopleCount = Number(peopleCountRes[0]?.value ?? 0);
+  const totalFollowups = Number(totalActivitiesRes[0]?.value ?? 0);
 
-  const b2cUniqueRegs = new Set(
-    b2c.map((l) => l.registerNumber).filter(Boolean)
-  ).size;
-  const b2cDelivered = b2c.filter(
-    (l) => l.outreachStatus === "Delivered"
-  ).length;
-  const b2cBounced = b2c.filter((l) => l.outreachStatus === "Bounced").length;
-  const b2cUnpaid = b2c.filter((l) => l.paymentStatus === "Not Paid").length;
-  const b2cDuplicates = b2c.filter((l) => l.isDuplicate).length;
+  const b2bNameMap = new Map(b2b.map((r) => [r.id, r.organization]));
+  const b2cNameMap = new Map(b2c.map((r) => [r.id, r.fullName]));
 
-  const pipelineCounts = B2B_STATUSES.map((status) => ({
-    status,
-    count: b2b.filter((l) => l.status === status).length,
-  }));
+  const b2bActive = b2b.filter((l) => l.status !== "Not contacted").length;
+  const b2cActive = b2c.filter((l) => l.outreachStatus !== "Not contacted").length;
 
   const stats = [
     {
-      label: "B2B Leads",
+      label: "B2B Organizations",
       value: b2b.length,
-      sub: `${b2b.filter((l) => l.status !== "Not contacted").length} contacted`,
+      sub: `${b2bActive} active`,
       icon: Building2,
       href: `${base}/b2b`,
       color: "text-[#4500A0] bg-[#F3ECFF]",
     },
     {
-      label: "High Priority",
-      value: b2bVeryHigh,
-      sub: "Very high B2B targets",
-      icon: Flame,
+      label: "B2B People",
+      value: b2bPeopleCount,
+      sub: "Contacts across orgs",
+      icon: UserCheck,
       href: `${base}/b2b`,
-      color: "text-rose-600 bg-rose-50",
+      color: "text-indigo-600 bg-indigo-50",
     },
     {
       label: "B2C Contacts",
       value: b2c.length,
-      sub: `${b2cUniqueRegs || b2c.length} unique records`,
+      sub: `${b2cActive} active`,
       icon: Users,
       href: `${base}/b2c`,
-      color: "text-indigo-600 bg-indigo-50",
+      color: "text-sky-600 bg-sky-50",
     },
     {
-      label: "Delivered Emails",
-      value: b2cDelivered,
-      sub: `${b2cBounced} bounced`,
-      icon: CheckCircle2,
-      href: `${base}/b2c`,
+      label: "Follow-ups Logged",
+      value: totalFollowups,
+      sub: "Calls, meetings & notes",
+      icon: MessageSquare,
+      href: `${base}/followups`,
       color: "text-emerald-600 bg-emerald-50",
     },
   ];
 
-  const attention = [
-    {
-      label: "B2B leads missing email",
-      count: b2bMissingEmail,
-      href: `${base}/b2b`,
-    },
-    {
-      label: "B2B decision-makers unverified",
-      count: b2bUnverified,
-      href: `${base}/b2b`,
-    },
-    { label: "B2C unpaid entries", count: b2cUnpaid, href: `${base}/b2c` },
-    { label: "B2C bounced emails", count: b2cBounced, href: `${base}/b2c` },
-    {
-      label: "B2C duplicate rows flagged",
-      count: b2cDuplicates,
-      href: `${base}/b2c`,
-    },
-  ];
+  const b2bPipeline = B2B_STATUSES.map((status) => ({
+    status,
+    count: b2b.filter((l) => l.status === status).length,
+  })).filter((r) => r.count > 0);
+
+  const b2cPipeline = B2C_STATUSES.map((status) => ({
+    status,
+    count: b2c.filter((l) => l.outreachStatus === status).length,
+  })).filter((r) => r.count > 0);
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
+      {/* Real KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map((stat) => {
           const Icon = stat.icon;
@@ -153,68 +181,163 @@ export default async function WorkspaceDashboardPage({
         })}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
-        <section className="rounded-2xl border border-gray-200 bg-white p-5">
-          <div className="mb-4 flex items-center justify-between">
+      {/* Main 2-Column Overview */}
+      <div className="grid gap-6 lg:grid-cols-[1.45fr_1fr]">
+        {/* Recent Follow-ups & Meetings */}
+        <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
+          <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
             <h2 className="text-sm font-semibold text-gray-900">
-              B2B Pipeline
+              Recent Activity
             </h2>
             <Link
               href={`${base}/b2b`}
               className="inline-flex items-center gap-1 text-xs font-medium text-[#4500A0] hover:underline"
             >
-              Open B2B
+              View B2B
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
-          <div className="space-y-3">
-            {pipelineCounts.map((row) => {
-              const pct =
-                b2b.length > 0 ? Math.round((row.count / b2b.length) * 100) : 0;
-              return (
-                <div key={row.status} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-gray-700">
-                      {row.status}
-                    </span>
-                    <span className="tabular-nums text-gray-500">
-                      {row.count} ({pct}%)
-                    </span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#4500A0] to-[#7C3AED] transition-all"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          {recentActivities.length === 0 ? (
+            <div className="px-5 py-12 text-center text-xs text-gray-500">
+              No follow-ups logged yet. Open any B2B organization or B2C
+              contact to add your first entry.
+            </div>
+          ) : (
+            <div className="divide-y divide-gray-100">
+              {recentActivities.map((item) => {
+                const isB2B = item.entityType === "b2b";
+                const parentName = isB2B
+                  ? b2bNameMap.get(item.entityId) ?? "Organization"
+                  : b2cNameMap.get(item.entityId) ?? "Contact";
+                const href = isB2B
+                  ? `${base}/b2b/${item.entityId}`
+                  : `${base}/b2c/${item.entityId}`;
+                const dateObj = new Date(item.activityDate ?? item.createdAt);
+                const formattedDate = dateObj.toLocaleDateString("en-IN", {
+                  day: "numeric",
+                  month: "short",
+                });
+
+                return (
+                  <Link
+                    key={item.id}
+                    href={href}
+                    className="block px-5 py-3.5 transition hover:bg-[#FAF8FF]"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="truncate text-sm font-semibold text-gray-900">
+                          {item.label ||
+                            (CONVERSATION_TYPE_LABELS[item.type] ?? item.type)}
+                        </span>
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            CONVERSATION_TYPE_STYLES[item.type] ??
+                            CONVERSATION_TYPE_STYLES.note
+                          }`}
+                        >
+                          {CONVERSATION_TYPE_LABELS[item.type] ?? item.type}
+                        </span>
+                      </div>
+                      <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-gray-400 tabular-nums">
+                        <Calendar className="h-3 w-3" />
+                        {formattedDate}
+                      </span>
+                    </div>
+
+                    <p className="mt-0.5 text-xs text-gray-500">
+                      {parentName}
+                      {item.contactName ? ` · ${item.contactName}` : ""}
+                    </p>
+                    <p className="mt-1 line-clamp-1 text-xs text-gray-600">
+                      {item.summary}
+                    </p>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
         </section>
 
-        <section className="rounded-2xl border border-gray-200 bg-white p-5">
-          <div className="mb-4 flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 text-amber-500" />
-            <h2 className="text-sm font-semibold text-gray-900">
-              Needs Attention
-            </h2>
+        {/* Compact Status Breakdown */}
+        <section className="rounded-2xl border border-gray-200 bg-white p-5 space-y-6">
+          <div>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-gray-900">
+                B2B Status
+              </h2>
+              <Link
+                href={`${base}/b2b`}
+                className="text-xs font-medium text-[#4500A0] hover:underline"
+              >
+                Open
+              </Link>
+            </div>
+
+            {b2bPipeline.length === 0 ? (
+              <p className="text-xs text-gray-400">No B2B organizations yet.</p>
+            ) : (
+              <div className="space-y-2">
+                {b2bPipeline.map((row) => (
+                  <div
+                    key={row.status}
+                    className="flex items-center justify-between rounded-lg border border-gray-100 bg-gray-50/50 px-3 py-2"
+                  >
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                        B2B_STATUS_STYLES[row.status] ??
+                        B2B_STATUS_STYLES["Not contacted"]
+                      }`}
+                    >
+                      {row.status}
+                    </span>
+                    <span className="text-sm font-semibold tabular-nums text-gray-900">
+                      {row.count}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
-          <div className="divide-y divide-gray-100">
-            {attention.map((item) => (
+          <div className="border-t border-gray-100 pt-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-gray-900">
+                B2C Status
+              </h2>
               <Link
-                key={item.label}
-                href={item.href}
-                className="flex items-center justify-between py-2.5 text-sm transition hover:text-[#4500A0]"
+                href={`${base}/b2c`}
+                className="text-xs font-medium text-[#4500A0] hover:underline"
               >
-                <span className="text-gray-600">{item.label}</span>
-                <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-gray-800">
-                  {item.count}
-                </span>
+                Open
               </Link>
-            ))}
+            </div>
+
+            {b2cPipeline.length === 0 ? (
+              <p className="text-xs text-gray-400">No B2C contacts yet.</p>
+            ) : (
+              <div className="space-y-2">
+                {b2cPipeline.map((row) => (
+                  <div
+                    key={row.status}
+                    className="flex items-center justify-between rounded-lg border border-gray-100 bg-gray-50/50 px-3 py-2"
+                  >
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                        B2C_OUTREACH_STYLES[row.status] ??
+                        B2C_OUTREACH_STYLES["Not contacted"]
+                      }`}
+                    >
+                      {row.status}
+                    </span>
+                    <span className="text-sm font-semibold tabular-nums text-gray-900">
+                      {row.count}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </section>
       </div>
