@@ -100,6 +100,9 @@ export const workspaceMembers = pgTable(
     email: text("email").notNull(),
     role: text("role").default("viewer").notNull(), // "owner" | "admin" | "editor" | "viewer"
     status: text("status").default("pending").notNull(), // "active" | "pending"
+    inviteTokenHash: text("invite_token_hash"),
+    inviteExpiresAt: timestamp("invite_expires_at", { mode: "date" }),
+    acceptedAt: timestamp("accepted_at", { mode: "date" }),
     invitedBy: text("invited_by").references(() => users.id, {
       onDelete: "set null",
     }),
@@ -111,6 +114,9 @@ export const workspaceMembers = pgTable(
     uniqueIndex("workspace_members_workspace_email_idx").on(
       table.workspaceId,
       table.email
+    ),
+    uniqueIndex("workspace_members_invite_token_hash_idx").on(
+      table.inviteTokenHash
     ),
   ]
 );

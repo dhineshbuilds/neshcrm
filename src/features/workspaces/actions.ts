@@ -4,14 +4,22 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { auth, requireUserId } from "@/lib/auth";
+import { getSession, requireUserId } from "@/lib/auth";
 import {
   ADMIN_ROLES,
   OWNER_ROLES,
   requireWorkspaceRole,
 } from "@/lib/workspace-access";
-import { INVITABLE_ROLES } from "@/config/constants";
-import { users, workspaceMembers, workspaces } from "@/db/schema";
+import { INVITABLE_ROLES, type WorkspaceRole } from "@/config/constants";
+import {
+  generateInviteToken,
+  getAppBaseUrl,
+  getInviteExpiry,
+  hashInviteToken,
+} from "@/lib/invite-token";
+import { sendEmail } from "@/lib/email";
+import { buildWorkspaceInviteEmail } from "@/lib/email/templates/workspace-invite";
+import { workspaceMembers, workspaces } from "@/db/schema";
 
 function getDatabase() {
   if (!db) {
@@ -33,10 +41,18 @@ function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
+export interface InviteActionResult {
+  ok: boolean;
+  inviteUrl?: string;
+  emailSent?: boolean;
+  error?: string;
+  warning?: string;
+}
+
 // ── Workspace Lifecycle ────────────────────────────────────────────────────────
 
 export async function createWorkspace(formData: FormData) {
-  const session = await auth();
+  const session = await getSession();
   const userId = session?.user?.id;
   const userEmail = session?.user?.email?.toLowerCase();
   if (!userId || !userEmail) {
@@ -65,6 +81,7 @@ export async function createWorkspace(formData: FormData) {
       email: userEmail,
       role: "owner",
       status: "active",
+      acceptedAt: new Date(),
       invitedBy: userId,
     });
 
@@ -106,69 +123,259 @@ export async function deleteWorkspace(workspaceId: number) {
   redirect("/");
 }
 
-// ── Team Members & Roles ───────────────────────────────────────────────────────
+// ── Team Members & Email Invitations ───────────────────────────────────────────
 
-export async function inviteMember(formData: FormData): Promise<{
-  ok: boolean;
-  error?: string;
-}> {
-  const userId = await requireUserId();
+export async function inviteMember(
+  formData: FormData
+): Promise<InviteActionResult> {
+  const session = await getSession();
+  const userId = session?.user?.id;
+  if (!userId) {
+    return { ok: false, error: "Unauthorized. Please sign in again." };
+  }
+
   const database = getDatabase();
-
   const workspaceId = Number(formData.get("workspaceId"));
   const email = String(formData.get("email") || "")
     .trim()
     .toLowerCase();
-  const roleRaw = String(formData.get("role") || "viewer").trim();
+  const roleRaw = String(formData.get("role") || "editor").trim();
 
   if (!workspaceId || !isValidEmail(email)) {
     return { ok: false, error: "Please enter a valid email address." };
   }
 
-  if (
-    !INVITABLE_ROLES.includes(roleRaw as (typeof INVITABLE_ROLES)[number])
-  ) {
+  if (!INVITABLE_ROLES.includes(roleRaw as (typeof INVITABLE_ROLES)[number])) {
     return { ok: false, error: "Invalid role selected." };
   }
 
   await requireWorkspaceRole(userId, workspaceId, ADMIN_ROLES);
 
-  const existing = await database
-    .select({ id: workspaceMembers.id })
-    .from(workspaceMembers)
-    .where(
-      and(
-        eq(workspaceMembers.workspaceId, workspaceId),
-        eq(workspaceMembers.email, email)
+  const [existing, wsRows] = await Promise.all([
+    database
+      .select({ id: workspaceMembers.id })
+      .from(workspaceMembers)
+      .where(
+        and(
+          eq(workspaceMembers.workspaceId, workspaceId),
+          eq(workspaceMembers.email, email)
+        )
       )
-    )
-    .limit(1);
+      .limit(1),
+    database
+      .select({ name: workspaces.name })
+      .from(workspaces)
+      .where(eq(workspaces.id, workspaceId))
+      .limit(1),
+  ]);
 
   if (existing[0]) {
     return { ok: false, error: "This email is already in the organization." };
   }
 
-  // If the user has already signed in before, activate immediately
-  const matchingUsers = await database
-    .select({ id: users.id })
-    .from(users)
-    .where(eq(users.email, email))
-    .limit(1);
+  const workspaceName = wsRows[0]?.name ?? "Organization";
+  const inviterName = session.user?.name || session.user?.email || "A teammate";
 
-  const matchedUserId = matchingUsers[0]?.id ?? null;
+  // Always create a pending invite with a SHA-256 hashed 7-day token
+  const rawToken = generateInviteToken();
+  const inviteTokenHash = hashInviteToken(rawToken);
+  const inviteExpiresAt = getInviteExpiry();
+  const inviteUrl = `${getAppBaseUrl()}/invite/${rawToken}`;
 
   await database.insert(workspaceMembers).values({
     workspaceId,
-    userId: matchedUserId,
+    userId: null,
     email,
     role: roleRaw,
-    status: matchedUserId ? "active" : "pending",
+    status: "pending",
+    inviteTokenHash,
+    inviteExpiresAt,
     invitedBy: userId,
   });
 
+  const emailContent = buildWorkspaceInviteEmail({
+    inviterName,
+    workspaceName,
+    role: roleRaw as WorkspaceRole,
+    inviteUrl,
+  });
+
+  const sendResult = await sendEmail({
+    to: email,
+    subject: emailContent.subject,
+    html: emailContent.html,
+    text: emailContent.text,
+  });
+
   revalidatePath(`/w/${workspaceId}/settings`);
+
+  if (!sendResult.sent) {
+    return {
+      ok: true,
+      inviteUrl,
+      emailSent: false,
+      warning:
+        sendResult.error ??
+        "Invite created, but email could not be sent. Copy the link below to share manually.",
+    };
+  }
+
+  return { ok: true, inviteUrl, emailSent: true };
+}
+
+export async function resendInvite(
+  workspaceId: number,
+  memberId: number
+): Promise<InviteActionResult> {
+  const session = await getSession();
+  const userId = session?.user?.id;
+  if (!userId) {
+    return { ok: false, error: "Unauthorized." };
+  }
+
+  const database = getDatabase();
+  await requireWorkspaceRole(userId, workspaceId, ADMIN_ROLES);
+
+  const [memberRows, wsRows] = await Promise.all([
+    database
+      .select({
+        id: workspaceMembers.id,
+        email: workspaceMembers.email,
+        role: workspaceMembers.role,
+        status: workspaceMembers.status,
+      })
+      .from(workspaceMembers)
+      .where(
+        and(
+          eq(workspaceMembers.id, memberId),
+          eq(workspaceMembers.workspaceId, workspaceId)
+        )
+      )
+      .limit(1),
+    database
+      .select({ name: workspaces.name })
+      .from(workspaces)
+      .where(eq(workspaces.id, workspaceId))
+      .limit(1),
+  ]);
+
+  const member = memberRows[0];
+  if (!member || member.status !== "pending") {
+    return { ok: false, error: "Pending invitation not found." };
+  }
+
+  const rawToken = generateInviteToken();
+  const inviteTokenHash = hashInviteToken(rawToken);
+  const inviteExpiresAt = getInviteExpiry();
+  const inviteUrl = `${getAppBaseUrl()}/invite/${rawToken}`;
+
+  await database
+    .update(workspaceMembers)
+    .set({
+      inviteTokenHash,
+      inviteExpiresAt,
+      invitedBy: userId,
+    })
+    .where(
+      and(
+        eq(workspaceMembers.id, memberId),
+        eq(workspaceMembers.workspaceId, workspaceId)
+      )
+    );
+
+  const emailContent = buildWorkspaceInviteEmail({
+    inviterName: session.user?.name || session.user?.email || "A teammate",
+    workspaceName: wsRows[0]?.name ?? "Organization",
+    role: member.role as WorkspaceRole,
+    inviteUrl,
+  });
+
+  const sendResult = await sendEmail({
+    to: member.email,
+    subject: emailContent.subject,
+    html: emailContent.html,
+    text: emailContent.text,
+  });
+
+  revalidatePath(`/w/${workspaceId}/settings`);
+
+  if (!sendResult.sent) {
+    return {
+      ok: true,
+      inviteUrl,
+      emailSent: false,
+      warning:
+        sendResult.error ??
+        "Invite link rotated, but email could not be sent. Copy the link below.",
+    };
+  }
+
+  return { ok: true, inviteUrl, emailSent: true };
+}
+
+export async function acceptInviteByToken(formData: FormData) {
+  const session = await getSession();
+  const userId = session?.user?.id;
+  const userEmail = session?.user?.email?.trim().toLowerCase();
+  const rawToken = String(formData.get("token") || "").trim();
+
+  if (!rawToken) {
+    redirect("/");
+  }
+
+  if (!userId || !userEmail) {
+    redirect(`/login`);
+  }
+
+  const database = getDatabase();
+  const tokenHash = hashInviteToken(rawToken);
+
+  const rows = await database
+    .select({
+      id: workspaceMembers.id,
+      workspaceId: workspaceMembers.workspaceId,
+      email: workspaceMembers.email,
+      status: workspaceMembers.status,
+      inviteExpiresAt: workspaceMembers.inviteExpiresAt,
+    })
+    .from(workspaceMembers)
+    .where(eq(workspaceMembers.inviteTokenHash, tokenHash))
+    .limit(1);
+
+  const invite = rows[0];
+  if (!invite) {
+    redirect(`/invite/${rawToken}`);
+  }
+
+  if (invite.status === "active") {
+    redirect(`/w/${invite.workspaceId}`);
+  }
+
+  if (
+    invite.inviteExpiresAt &&
+    invite.inviteExpiresAt.getTime() < Date.now()
+  ) {
+    redirect(`/invite/${rawToken}`);
+  }
+
+  if (invite.email.toLowerCase() !== userEmail) {
+    redirect(`/invite/${rawToken}`);
+  }
+
+  await database
+    .update(workspaceMembers)
+    .set({
+      userId,
+      status: "active",
+      inviteTokenHash: null,
+      inviteExpiresAt: null,
+      acceptedAt: new Date(),
+    })
+    .where(eq(workspaceMembers.id, invite.id));
+
   revalidatePath("/");
-  return { ok: true };
+  revalidatePath(`/w/${invite.workspaceId}/settings`);
+  redirect(`/w/${invite.workspaceId}`);
 }
 
 export async function updateMemberRole(
@@ -179,9 +386,7 @@ export async function updateMemberRole(
   const userId = await requireUserId();
   const database = getDatabase();
 
-  if (
-    !INVITABLE_ROLES.includes(nextRole as (typeof INVITABLE_ROLES)[number])
-  ) {
+  if (!INVITABLE_ROLES.includes(nextRole as (typeof INVITABLE_ROLES)[number])) {
     throw new Error("Invalid role");
   }
 
@@ -301,15 +506,12 @@ export async function transferOwnership(
 
   const target = targetRows[0];
   if (!target || !target.userId || target.status !== "active") {
-    throw new Error(
-      "Ownership can only be transferred to an active member."
-    );
+    throw new Error("Ownership can only be transferred to an active member.");
   }
   if (target.userId === userId) {
     throw new Error("You are already the owner.");
   }
 
-  // Promote new owner, demote current owner to admin, update workspaces.user_id
   await database
     .update(workspaceMembers)
     .set({ role: "owner" })

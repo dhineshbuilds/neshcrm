@@ -9,6 +9,11 @@ import {
   X,
   Users,
   LogOut,
+  Mail,
+  Copy,
+  Check,
+  CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
 import {
   INVITABLE_ROLES,
@@ -19,6 +24,7 @@ import {
 import { SubmitButton } from "@/components/ui/submit-button";
 import {
   inviteMember,
+  resendInvite,
   updateMemberRole,
   removeMember,
   leaveWorkspace,
@@ -41,6 +47,12 @@ export function WorkspaceMembers({
 }) {
   const [showInvite, setShowInvite] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
+  const [inviteFeedback, setInviteFeedback] = useState<{
+    type: "success" | "warning";
+    message: string;
+    inviteUrl?: string;
+  } | null>(null);
+  const [copied, setCopied] = useState(false);
   const [transferTarget, setTransferTarget] =
     useState<WorkspaceMemberItem | null>(null);
   const [confirmName, setConfirmName] = useState("");
@@ -48,6 +60,16 @@ export function WorkspaceMembers({
 
   const canManage = currentRole === "owner" || currentRole === "admin";
   const isOwner = currentRole === "owner";
+
+  const copyLink = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Fallback ignored if clipboard blocked
+    }
+  };
 
   return (
     <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
@@ -91,6 +113,56 @@ export function WorkspaceMembers({
         </div>
       </div>
 
+      {/* Inline Invite Feedback Banner (with Copy Invite Link) */}
+      {inviteFeedback && (
+        <div
+          className={`flex flex-col gap-2 border-b px-6 py-3 text-xs sm:flex-row sm:items-center sm:justify-between ${
+            inviteFeedback.type === "success"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+              : "border-amber-200 bg-amber-50 text-amber-800"
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {inviteFeedback.type === "success" ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            ) : (
+              <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+            )}
+            <span>{inviteFeedback.message}</span>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            {inviteFeedback.inviteUrl && (
+              <button
+                type="button"
+                onClick={() => copyLink(inviteFeedback.inviteUrl!)}
+                className="inline-flex items-center gap-1 rounded-lg border border-current/20 bg-white px-2.5 py-1 text-[11px] font-semibold transition hover:bg-gray-50 cursor-pointer"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-3 w-3" />
+                    Copied!
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3 w-3" />
+                    Copy invite link
+                  </>
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="Dismiss"
+              onClick={() => setInviteFeedback(null)}
+              className="rounded p-1 hover:bg-black/5 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Straight-line Members Table */}
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
@@ -99,7 +171,7 @@ export function WorkspaceMembers({
               <th className="px-4 py-3">Member</th>
               <th className="px-4 py-3">Role</th>
               <th className="px-4 py-3">Status</th>
-              <th className="w-32 px-4 py-3 text-right">Actions</th>
+              <th className="w-36 px-4 py-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -201,6 +273,45 @@ export function WorkspaceMembers({
 
                   <td className="px-4 py-3 text-right whitespace-nowrap">
                     <div className="inline-flex items-center gap-1">
+                      {canManage && member.status === "pending" && (
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() =>
+                            startTransition(async () => {
+                              const res = await resendInvite(
+                                workspaceId,
+                                member.id
+                              );
+                              if (!res.ok) {
+                                setInviteFeedback({
+                                  type: "warning",
+                                  message:
+                                    res.error ?? "Failed to resend invite.",
+                                });
+                              } else if (res.emailSent) {
+                                setInviteFeedback({
+                                  type: "success",
+                                  message: `Invitation email resent to ${member.email}.`,
+                                  inviteUrl: res.inviteUrl,
+                                });
+                              } else {
+                                setInviteFeedback({
+                                  type: "warning",
+                                  message:
+                                    res.warning ??
+                                    "Could not send email. Copy the invite link.",
+                                  inviteUrl: res.inviteUrl,
+                                });
+                              }
+                            })
+                          }
+                          title={`Resend invite email to ${member.email}`}
+                          className="rounded-lg p-1.5 text-gray-400 transition hover:bg-purple-50 hover:text-[#4500A0] cursor-pointer"
+                        >
+                          <Mail className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                       {isOwner &&
                         !isMemberOwner &&
                         member.status === "active" && (
@@ -261,8 +372,8 @@ export function WorkspaceMembers({
                   Invite member
                 </h3>
                 <p className="text-[11px] text-gray-500">
-                  If they haven&rsquo;t signed in yet, access activates
-                  automatically when they log in with Google.
+                  We&rsquo;ll email a branded invite link to join{" "}
+                  <strong>{workspaceName}</strong>.
                 </p>
               </div>
               <button
@@ -278,12 +389,28 @@ export function WorkspaceMembers({
             <form
               action={async (fd) => {
                 setInviteError(null);
+                const email = String(fd.get("email") || "").trim();
                 const result = await inviteMember(fd);
                 if (!result.ok) {
                   setInviteError(result.error ?? "Failed to invite member.");
                   return;
                 }
                 setShowInvite(false);
+                if (result.emailSent) {
+                  setInviteFeedback({
+                    type: "success",
+                    message: `Invitation email sent to ${email}.`,
+                    inviteUrl: result.inviteUrl,
+                  });
+                } else {
+                  setInviteFeedback({
+                    type: "warning",
+                    message:
+                      result.warning ??
+                      "Invite created, but email could not be sent.",
+                    inviteUrl: result.inviteUrl,
+                  });
+                }
               }}
               className="space-y-3"
             >
@@ -337,7 +464,7 @@ export function WorkspaceMembers({
                 >
                   Cancel
                 </button>
-                <SubmitButton pendingText="Sending...">
+                <SubmitButton pendingText="Sending invite...">
                   Send invite
                 </SubmitButton>
               </div>
