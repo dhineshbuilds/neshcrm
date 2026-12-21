@@ -3,6 +3,7 @@ export interface B2CRow {
   fullName: string;
   email: string | null;
   phone: string | null;
+  location: string | null;
   organization: string | null;
   program: string | null;
   paymentStatus: string;

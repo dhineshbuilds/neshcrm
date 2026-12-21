@@ -54,7 +54,14 @@ export function B2CTable({
       }
       if (statusFilter !== "All" && status !== statusFilter) return false;
       if (q) {
-        const hay = [r.fullName, r.phone, r.email, r.organization, r.program]
+        const hay = [
+          r.fullName,
+          r.phone,
+          r.email,
+          r.location,
+          r.organization,
+          r.program,
+        ]
           .filter(Boolean)
           .join(" ")
           .toLowerCase();
@@ -74,7 +81,7 @@ export function B2CTable({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, phone, email, group..."
+            placeholder="Search name, phone, email, location..."
             className="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pr-3 pl-9 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#4500A0] focus:bg-white focus:outline-none"
           />
         </div>
@@ -245,6 +252,18 @@ export function B2CTable({
 
               <div>
                 <label className="mb-1 block text-xs font-medium text-gray-700">
+                  Location
+                </label>
+                <input
+                  name="location"
+                  defaultValue={editingRow?.location ?? ""}
+                  placeholder="e.g. Erode, Tamil Nadu"
+                  className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#4500A0] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-gray-700">
                   Status
                 </label>
                 <select
@@ -355,6 +374,7 @@ export function B2CTable({
                 <th className="w-14 px-3 py-3 text-center">S.No</th>
                 <th className="px-4 py-3">Name</th>
                 <th className="px-4 py-3">Category</th>
+                <th className="px-4 py-3">Location</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="w-28 px-3 py-3 text-center">Actions</th>
                 <th className="w-16 px-3 py-3 text-center">Open</th>
@@ -408,6 +428,9 @@ export function B2CTable({
                       ) : (
                         <span className="text-xs text-gray-400">—</span>
                       )}
+                    </td>
+                    <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
+                      {row.location ?? "—"}
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <select
@@ -475,7 +498,7 @@ export function B2CTable({
               {filtered.length === 0 && (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={7}
                     className="px-4 py-14 text-center text-sm text-gray-500"
                   >
                     No B2C contacts yet. Click <strong>+ Add person</strong> to

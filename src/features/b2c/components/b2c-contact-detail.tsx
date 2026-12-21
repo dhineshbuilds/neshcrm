@@ -7,6 +7,7 @@ import {
   Calendar,
   Check,
   Mail,
+  MapPin,
   Pencil,
   Phone,
   Plus,
@@ -87,6 +88,12 @@ export function B2CContactDetail({
                 <Mail className="h-3 w-3 text-gray-400" />
                 {contact.email}
               </a>
+            )}
+            {contact.location && (
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="h-3 w-3 text-gray-400" />
+                {contact.location}
+              </span>
             )}
             {(contact.organization || contact.program) && (
               <span>
