@@ -22,7 +22,6 @@ import type { SidebarCounts } from "@/lib/counts";
 import type { WorkspaceSummary } from "@/features/workspaces/types";
 
 interface AppShellProps {
-  title: string;
   user: {
     name?: string | null;
     email?: string | null;
@@ -38,8 +37,18 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
+function getPageTitle(pathname: string, base: string, wsName: string): string {
+  if (pathname === base) return "Dashboard";
+  if (pathname === `${base}/b2b`) return "B2B";
+  if (pathname.startsWith(`${base}/b2b/`)) return "B2B Details";
+  if (pathname === `${base}/b2c`) return "B2C";
+  if (pathname.startsWith(`${base}/b2c/`)) return "B2C Details";
+  if (pathname.startsWith(`${base}/followups`)) return "Follow-ups";
+  if (pathname.startsWith(`${base}/settings`)) return "Settings";
+  return wsName;
+}
+
 export function AppShell({
-  title,
   user,
   currentWorkspace,
   workspaces,
@@ -52,11 +61,18 @@ export function AppShell({
   const [switcherOpen, setSwitcherOpen] = useState(false);
 
   const base = `/w/${currentWorkspace.id}`;
+  const title = getPageTitle(pathname, base, currentWorkspace.name);
   const displayName = user.name || user.email || "User";
   const initial = displayName.charAt(0).toUpperCase();
 
   const navItems = [
-    { href: base, label: "Dashboard", icon: LayoutDashboard, badge: null, exact: true },
+    {
+      href: base,
+      label: "Dashboard",
+      icon: LayoutDashboard,
+      badge: null,
+      exact: true,
+    },
     { href: `${base}/b2b`, label: "B2B", icon: Building2, badge: counts.b2b },
     { href: `${base}/b2c`, label: "B2C", icon: Users, badge: counts.b2c },
     {
@@ -141,6 +157,7 @@ export function AppShell({
             <Link
               key={item.href}
               href={item.href}
+              prefetch
               onClick={onNavigate}
               className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition ${
                 isActive
@@ -173,6 +190,7 @@ export function AppShell({
       <div className="space-y-1 border-t border-gray-200 pt-3">
         <Link
           href={`${base}/settings`}
+          prefetch
           onClick={onNavigate}
           className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
             pathname.startsWith(`${base}/settings`)

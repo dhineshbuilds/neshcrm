@@ -19,6 +19,7 @@ import {
   CONVERSATION_TYPES,
   CONVERSATION_TYPE_STYLES,
 } from "@/config/constants";
+import { SubmitButton } from "@/components/ui/submit-button";
 import {
   formatShortDate,
   toDateInputValue,
@@ -199,12 +200,12 @@ export function B2CContactDetail({
             >
               Cancel
             </button>
-            <button
-              type="submit"
+            <SubmitButton
+              pendingText="Saving..."
               className="rounded-lg bg-[#4500A0] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#36007D] cursor-pointer"
             >
               Save
-            </button>
+            </SubmitButton>
           </div>
         </form>
       )}

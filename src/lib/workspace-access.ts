@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { workspaceMembers, workspaces } from "@/db/schema";
@@ -25,39 +26,41 @@ export function isOwner(role: WorkspaceRole): boolean {
   return role === "owner";
 }
 
-export async function getWorkspaceRole(
-  userId: string,
-  workspaceId: number
-): Promise<WorkspaceRole | null> {
-  if (!db || !userId || !Number.isInteger(workspaceId) || workspaceId <= 0) {
-    return null;
-  }
+export const getWorkspaceRole = cache(
+  async (
+    userId: string,
+    workspaceId: number
+  ): Promise<WorkspaceRole | null> => {
+    if (!db || !userId || !Number.isInteger(workspaceId) || workspaceId <= 0) {
+      return null;
+    }
 
-  const membership = await db
-    .select({ role: workspaceMembers.role })
-    .from(workspaceMembers)
-    .where(
-      and(
-        eq(workspaceMembers.workspaceId, workspaceId),
-        eq(workspaceMembers.userId, userId),
-        eq(workspaceMembers.status, "active")
+    const membership = await db
+      .select({ role: workspaceMembers.role })
+      .from(workspaceMembers)
+      .where(
+        and(
+          eq(workspaceMembers.workspaceId, workspaceId),
+          eq(workspaceMembers.userId, userId),
+          eq(workspaceMembers.status, "active")
+        )
       )
-    )
-    .limit(1);
+      .limit(1);
 
-  if (membership[0]?.role) {
-    return membership[0].role as WorkspaceRole;
+    if (membership[0]?.role) {
+      return membership[0].role as WorkspaceRole;
+    }
+
+    // Defensive fallback for workspace creator
+    const owned = await db
+      .select({ id: workspaces.id })
+      .from(workspaces)
+      .where(and(eq(workspaces.id, workspaceId), eq(workspaces.userId, userId)))
+      .limit(1);
+
+    return owned[0] ? "owner" : null;
   }
-
-  // Defensive fallback for workspace creator
-  const owned = await db
-    .select({ id: workspaces.id })
-    .from(workspaces)
-    .where(and(eq(workspaces.id, workspaceId), eq(workspaces.userId, userId)))
-    .limit(1);
-
-  return owned[0] ? "owner" : null;
-}
+);
 
 export async function requireWorkspaceRole(
   userId: string,

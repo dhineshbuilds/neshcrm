@@ -6,6 +6,7 @@ import {
   renameWorkspace,
   deleteWorkspace,
 } from "@/features/workspaces/actions";
+import { SubmitButton } from "@/components/ui/submit-button";
 import type { WorkspaceRole } from "@/config/constants";
 
 export function WorkspaceSettings({
@@ -42,12 +43,7 @@ export function WorkspaceSettings({
             className="flex-1 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-[#4500A0] focus:bg-white focus:outline-none disabled:opacity-60"
           />
           {canRename && (
-            <button
-              type="submit"
-              className="rounded-lg bg-[#4500A0] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#36007D] cursor-pointer"
-            >
-              Save name
-            </button>
+            <SubmitButton pendingText="Saving...">Save name</SubmitButton>
           )}
         </form>
       </section>

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { and, asc, count, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import {
@@ -14,9 +15,8 @@ import type {
   WorkspaceSummary,
 } from "@/features/workspaces/types";
 
-export async function getUserWorkspaces(
-  userId: string
-): Promise<WorkspaceSummary[]> {
+export const getUserWorkspaces = cache(
+  async (userId: string): Promise<WorkspaceSummary[]> => {
   if (!db || !userId) return [];
 
   const memberships = await db
@@ -80,12 +80,13 @@ export async function getUserWorkspaces(
     b2bCount: b2bMap.get(w.id) ?? 0,
     b2cCount: b2cMap.get(w.id) ?? 0,
   }));
-}
+});
 
-export async function getWorkspaceById(
-  userId: string,
-  workspaceId: number
-): Promise<WorkspaceItem | null> {
+export const getWorkspaceById = cache(
+  async (
+    userId: string,
+    workspaceId: number
+  ): Promise<WorkspaceItem | null> => {
   if (!db || !userId || !Number.isInteger(workspaceId) || workspaceId <= 0) {
     return null;
   }
@@ -120,7 +121,7 @@ export async function getWorkspaceById(
     role: w.role as WorkspaceRole,
     createdAt: w.createdAt.toISOString(),
   };
-}
+});
 
 export async function getWorkspaceMembers(
   workspaceId: number

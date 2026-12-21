@@ -1,6 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import { CrmLayout } from "@/components/layout/crm-layout";
+import { getSession } from "@/lib/auth";
 import { getB2BOrganizationDetail } from "@/features/b2b/queries";
 import { B2BOrgDetail } from "@/features/b2b/components/b2b-org-detail";
 
@@ -9,7 +8,7 @@ export default async function WorkspaceB2BDetailPage({
 }: {
   params: Promise<{ workspaceId: string; id: string }>;
 }) {
-  const session = await auth();
+  const session = await getSession();
   const userId = session?.user?.id;
   if (!userId) {
     redirect("/login");
@@ -33,13 +32,11 @@ export default async function WorkspaceB2BDetailPage({
   }
 
   return (
-    <CrmLayout workspaceId={workspaceId} title={detail.org.organization}>
-      <B2BOrgDetail
-        workspaceId={workspaceId}
-        org={detail.org}
-        contacts={detail.contacts}
-        conversations={detail.conversations}
-      />
-    </CrmLayout>
+    <B2BOrgDetail
+      workspaceId={workspaceId}
+      org={detail.org}
+      contacts={detail.contacts}
+      conversations={detail.conversations}
+    />
   );
 }

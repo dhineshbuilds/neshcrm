@@ -16,6 +16,7 @@ import {
   WORKSPACE_ROLE_STYLES,
   type WorkspaceRole,
 } from "@/config/constants";
+import { SubmitButton } from "@/components/ui/submit-button";
 import {
   inviteMember,
   updateMemberRole,
@@ -336,12 +337,9 @@ export function WorkspaceMembers({
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-[#4500A0] px-4 py-2 text-xs font-semibold text-white hover:bg-[#36007D] cursor-pointer"
-                >
+                <SubmitButton pendingText="Sending...">
                   Send invite
-                </button>
+                </SubmitButton>
               </div>
             </form>
           </div>

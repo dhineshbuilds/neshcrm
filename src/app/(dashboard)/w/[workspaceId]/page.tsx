@@ -3,10 +3,9 @@ import { notFound, redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { b2bLeads, b2cLeads } from "@/db/schema";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
 import { B2B_STATUSES } from "@/config/constants";
-import { CrmLayout } from "@/components/layout/crm-layout";
-import { getWorkspaceById } from "@/features/workspaces/queries";
+import { getWorkspaceRole } from "@/lib/workspace-access";
 import {
   Building2,
   Users,
@@ -21,7 +20,7 @@ export default async function WorkspaceDashboardPage({
 }: {
   params: Promise<{ workspaceId: string }>;
 }) {
-  const session = await auth();
+  const session = await getSession();
   const userId = session?.user?.id;
   if (!userId) {
     redirect("/login");
@@ -33,8 +32,8 @@ export default async function WorkspaceDashboardPage({
     notFound();
   }
 
-  const workspace = await getWorkspaceById(userId, workspaceId);
-  if (!workspace) {
+  const role = await getWorkspaceRole(userId, workspaceId);
+  if (!role) {
     notFound();
   }
 
@@ -127,102 +126,98 @@ export default async function WorkspaceDashboardPage({
   ];
 
   return (
-    <CrmLayout workspaceId={workspaceId} title="Dashboard">
-      <div className="mx-auto max-w-6xl space-y-6">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {stats.map((stat) => {
-            const Icon = stat.icon;
-            return (
-              <Link
-                key={stat.label}
-                href={stat.href}
-                className="group rounded-2xl border border-gray-200 bg-white p-5 transition hover:border-[#4500A0]/30 hover:shadow-xs"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-gray-500">
-                    {stat.label}
-                  </span>
-                  <span className={`rounded-lg p-2 ${stat.color}`}>
-                    <Icon className="h-4 w-4" />
-                  </span>
-                </div>
-                <p className="mt-3 text-2xl font-bold tabular-nums text-gray-900">
-                  {stat.value}
-                </p>
-                <p className="mt-1 text-xs text-gray-500">{stat.sub}</p>
-              </Link>
-            );
-          })}
-        </div>
-
-        <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
-          <section className="rounded-2xl border border-gray-200 bg-white p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-gray-900">
-                B2B Pipeline
-              </h2>
-              <Link
-                href={`${base}/b2b`}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#4500A0] hover:underline"
-              >
-                Open B2B
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-
-            <div className="space-y-3">
-              {pipelineCounts.map((row) => {
-                const pct =
-                  b2b.length > 0
-                    ? Math.round((row.count / b2b.length) * 100)
-                    : 0;
-                return (
-                  <div key={row.status} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-gray-700">
-                        {row.status}
-                      </span>
-                      <span className="tabular-nums text-gray-500">
-                        {row.count} ({pct}%)
-                      </span>
-                    </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-[#4500A0] to-[#7C3AED] transition-all"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          <section className="rounded-2xl border border-gray-200 bg-white p-5">
-            <div className="mb-4 flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 text-amber-500" />
-              <h2 className="text-sm font-semibold text-gray-900">
-                Needs Attention
-              </h2>
-            </div>
-
-            <div className="divide-y divide-gray-100">
-              {attention.map((item) => (
-                <Link
-                  key={item.label}
-                  href={item.href}
-                  className="flex items-center justify-between py-2.5 text-sm transition hover:text-[#4500A0]"
-                >
-                  <span className="text-gray-600">{item.label}</span>
-                  <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-gray-800">
-                    {item.count}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </section>
-        </div>
+    <div className="mx-auto max-w-6xl space-y-6">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {stats.map((stat) => {
+          const Icon = stat.icon;
+          return (
+            <Link
+              key={stat.label}
+              href={stat.href}
+              className="group rounded-2xl border border-gray-200 bg-white p-5 transition hover:border-[#4500A0]/30 hover:shadow-xs"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-gray-500">
+                  {stat.label}
+                </span>
+                <span className={`rounded-lg p-2 ${stat.color}`}>
+                  <Icon className="h-4 w-4" />
+                </span>
+              </div>
+              <p className="mt-3 text-2xl font-bold tabular-nums text-gray-900">
+                {stat.value}
+              </p>
+              <p className="mt-1 text-xs text-gray-500">{stat.sub}</p>
+            </Link>
+          );
+        })}
       </div>
-    </CrmLayout>
+
+      <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
+        <section className="rounded-2xl border border-gray-200 bg-white p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-gray-900">
+              B2B Pipeline
+            </h2>
+            <Link
+              href={`${base}/b2b`}
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#4500A0] hover:underline"
+            >
+              Open B2B
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          <div className="space-y-3">
+            {pipelineCounts.map((row) => {
+              const pct =
+                b2b.length > 0 ? Math.round((row.count / b2b.length) * 100) : 0;
+              return (
+                <div key={row.status} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-gray-700">
+                      {row.status}
+                    </span>
+                    <span className="tabular-nums text-gray-500">
+                      {row.count} ({pct}%)
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#4500A0] to-[#7C3AED] transition-all"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-gray-200 bg-white p-5">
+          <div className="mb-4 flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 text-amber-500" />
+            <h2 className="text-sm font-semibold text-gray-900">
+              Needs Attention
+            </h2>
+          </div>
+
+          <div className="divide-y divide-gray-100">
+            {attention.map((item) => (
+              <Link
+                key={item.label}
+                href={item.href}
+                className="flex items-center justify-between py-2.5 text-sm transition hover:text-[#4500A0]"
+              >
+                <span className="text-gray-600">{item.label}</span>
+                <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-gray-800">
+                  {item.count}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
   );
 }

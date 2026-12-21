@@ -14,6 +14,7 @@ import {
   FolderKanban,
 } from "lucide-react";
 import { NeshLogo } from "@/components/brand/nesh-logo";
+import { SubmitButton } from "@/components/ui/submit-button";
 import {
   WORKSPACE_ROLE_LABELS,
   WORKSPACE_ROLE_STYLES,
@@ -292,12 +293,9 @@ export function WorkspacesHub({
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-[#4500A0] px-4 py-2 text-xs font-semibold text-white hover:bg-[#36007D] cursor-pointer"
-                >
+                <SubmitButton pendingText="Creating...">
                   Create organization
-                </button>
+                </SubmitButton>
               </div>
             </form>
           </div>

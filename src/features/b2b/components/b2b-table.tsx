@@ -16,6 +16,7 @@ import {
   B2B_STATUSES,
   B2B_STATUS_STYLES,
 } from "@/config/constants";
+import { SubmitButton } from "@/components/ui/submit-button";
 import {
   createOrganization,
   updateOrganization,
@@ -237,12 +238,11 @@ export function B2BTable({
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-[#4500A0] px-4 py-2 text-xs font-semibold text-white hover:bg-[#36007D] cursor-pointer"
+                <SubmitButton
+                  pendingText={editingRow ? "Saving..." : "Adding..."}
                 >
                   {editingRow ? "Save changes" : "Add organization"}
-                </button>
+                </SubmitButton>
               </div>
             </form>
           </div>

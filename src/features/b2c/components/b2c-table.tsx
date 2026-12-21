@@ -19,6 +19,7 @@ import {
   B2C_OUTREACH_STYLES,
   B2C_STATUSES,
 } from "@/config/constants";
+import { SubmitButton } from "@/components/ui/submit-button";
 import {
   createB2CContact,
   updateB2CContact,
@@ -305,12 +306,11 @@ export function B2CTable({
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-[#4500A0] px-4 py-2 text-xs font-semibold text-white hover:bg-[#36007D] cursor-pointer"
+                <SubmitButton
+                  pendingText={editingRow ? "Saving..." : "Adding..."}
                 >
                   {editingRow ? "Save changes" : "Add person"}
-                </button>
+                </SubmitButton>
               </div>
             </form>
           </div>

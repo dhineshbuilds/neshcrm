@@ -1,3 +1,4 @@
+import { cache } from "react";
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
@@ -62,14 +63,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       const email = user.email?.toLowerCase();
       return Boolean(email && allowedEmails.includes(email));
     },
-    async session({ session, user, token }) {
+    session({ session, user, token }) {
       const userId =
         user?.id ?? (typeof token?.sub === "string" ? token.sub : "");
       if (session.user) {
         session.user.id = userId;
-      }
-      if (userId && session.user?.email) {
-        await activatePendingInvites(userId, session.user.email);
       }
       return session;
     },
@@ -83,8 +81,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   },
 });
 
+// Per-request deduplicated session reader (avoids duplicate DB hits in layout + page)
+export const getSession = cache(async () => auth());
+
 export async function requireUserId(): Promise<string> {
-  const session = await auth();
+  const session = await getSession();
   const userId = session?.user?.id;
   if (!userId) {
     throw new Error("Unauthorized");

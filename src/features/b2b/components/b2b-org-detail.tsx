@@ -21,6 +21,7 @@ import {
   CONVERSATION_TYPES,
   CONVERSATION_TYPE_STYLES,
 } from "@/config/constants";
+import { SubmitButton } from "@/components/ui/submit-button";
 import {
   formatShortDate,
   toDateInputValue,
@@ -227,12 +228,9 @@ export function B2BOrgDetail({
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-[#4500A0] px-4 py-2 text-xs font-semibold text-white hover:bg-[#36007D] cursor-pointer"
-                >
+                <SubmitButton pendingText="Saving...">
                   Save person
-                </button>
+                </SubmitButton>
               </div>
             </form>
           </div>
@@ -630,12 +628,12 @@ function PersonRow({
                     >
                       Cancel
                     </button>
-                    <button
-                      type="submit"
+                    <SubmitButton
+                      pendingText="Saving..."
                       className="rounded-lg bg-[#4500A0] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#36007D] cursor-pointer"
                     >
                       Save
-                    </button>
+                    </SubmitButton>
                   </div>
                 </form>
               ) : (
