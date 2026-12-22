@@ -179,6 +179,7 @@ export const b2cLeads = pgTable(
     isDuplicate: boolean("is_duplicate").default(false).notNull(),
     email: text("email"),
     phone: text("phone"),
+    linkedinUrl: text("linkedin_url"),
     location: text("location"),
     organizationRaw: text("organization_raw"),
     organization: text("organization"),

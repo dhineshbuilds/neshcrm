@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   Calendar,
   Check,
+  ExternalLink,
   Mail,
   MapPin,
   Pencil,
@@ -96,6 +97,21 @@ export function B2CContactDetail({
                 <MapPin className="h-3 w-3 text-gray-400" />
                 {contact.location}
               </span>
+            )}
+            {contact.linkedinUrl && (
+              <a
+                href={
+                  /^https?:\/\//i.test(contact.linkedinUrl.trim())
+                    ? contact.linkedinUrl.trim()
+                    : `https://${contact.linkedinUrl.trim()}`
+                }
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 font-medium text-[#0A66C2] hover:underline"
+              >
+                LinkedIn
+                <ExternalLink className="h-3 w-3" />
+              </a>
             )}
             {(contact.organization || contact.program) && (
               <span>

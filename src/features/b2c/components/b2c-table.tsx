@@ -12,6 +12,7 @@ import {
   UserPlus,
   Phone,
   Mail,
+  ExternalLink,
 } from "lucide-react";
 import {
   B2C_CATEGORIES,
@@ -27,6 +28,11 @@ import {
   deleteB2CContact,
 } from "@/features/b2c/actions";
 import type { B2CRow } from "@/features/b2c/types";
+
+function normalizeUrl(url: string): string {
+  const trimmed = url.trim();
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
 
 export function B2CTable({
   workspaceId,
@@ -253,6 +259,18 @@ export function B2CTable({
 
               <div>
                 <label className="mb-1 block text-xs font-medium text-gray-700">
+                  LinkedIn URL
+                </label>
+                <input
+                  name="linkedinUrl"
+                  defaultValue={editingRow?.linkedinUrl ?? ""}
+                  placeholder="https://linkedin.com/in/username"
+                  className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#4500A0] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-gray-700">
                   Location
                 </label>
                 <input
@@ -398,7 +416,7 @@ export function B2CTable({
                       >
                         {row.fullName}
                       </Link>
-                      {(row.phone || row.email) && (
+                      {(row.phone || row.email || row.linkedinUrl) && (
                         <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-gray-400">
                           {row.phone && (
                             <span className="inline-flex items-center gap-1">
@@ -411,6 +429,17 @@ export function B2CTable({
                               <Mail className="h-3 w-3" />
                               {row.email}
                             </span>
+                          )}
+                          {row.linkedinUrl && (
+                            <a
+                              href={normalizeUrl(row.linkedinUrl)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 font-medium text-[#0A66C2] hover:underline"
+                            >
+                              LinkedIn
+                              <ExternalLink className="h-2.5 w-2.5" />
+                            </a>
                           )}
                         </div>
                       )}
