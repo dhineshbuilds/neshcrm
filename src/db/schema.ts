@@ -325,3 +325,26 @@ export const notes = pgTable(
     index("notes_folder_id_idx").on(table.folderId),
   ]
 );
+
+export const feedbackItems = pgTable(
+  "feedback_items",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    workspaceId: integer("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    category: text("category").default("Bug").notNull(), // "Bug" | "Feature Request" | "UX / Improvement" | "Content" | "Other"
+    source: text("source").default("B2C").notNull(), // "B2C" | "B2B" | "Student" | "College" | "Internal"
+    reportedBy: text("reported_by"),
+    priority: text("priority").default("Medium").notNull(), // "Low" | "Medium" | "High" | "Critical"
+    status: text("status").default("Open").notNull(), // "Open" | "In Progress" | "Resolved" | "Closed"
+    description: text("description").default("").notNull(),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull(),
+  },
+  (table) => [index("feedback_items_workspace_id_idx").on(table.workspaceId)]
+);

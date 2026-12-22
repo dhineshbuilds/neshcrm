@@ -162,3 +162,55 @@ export const MEETING_STATUS_STYLES: Record<string, string> = {
   rescheduled: "bg-amber-50 text-amber-700 border-amber-200",
   cancelled: "bg-rose-50 text-rose-700 border-rose-200",
 };
+
+export const FEEDBACK_CATEGORIES = [
+  "Bug",
+  "Feature Request",
+  "UX / Improvement",
+  "Content",
+  "Other",
+] as const;
+
+export const FEEDBACK_CATEGORY_STYLES: Record<string, string> = {
+  Bug: "bg-rose-50 text-rose-700",
+  "Feature Request": "bg-purple-50 text-[#4500A0]",
+  "UX / Improvement": "bg-sky-50 text-sky-700",
+  Content: "bg-amber-50 text-amber-700",
+  Other: "bg-gray-100 text-gray-600",
+};
+
+export const FEEDBACK_SOURCES = [
+  "B2C",
+  "B2B",
+  "Student",
+  "College",
+  "Internal",
+] as const;
+
+export const FEEDBACK_PRIORITIES = [
+  "Low",
+  "Medium",
+  "High",
+  "Critical",
+] as const;
+
+export const FEEDBACK_PRIORITY_STYLES: Record<string, string> = {
+  Low: "bg-gray-100 text-gray-600 border-gray-200",
+  Medium: "bg-sky-50 text-sky-700 border-sky-200",
+  High: "bg-amber-50 text-amber-700 border-amber-200",
+  Critical: "bg-rose-50 text-rose-700 border-rose-200",
+};
+
+export const FEEDBACK_STATUSES = [
+  "Open",
+  "In Progress",
+  "Resolved",
+  "Closed",
+] as const;
+
+export const FEEDBACK_STATUS_STYLES: Record<string, string> = {
+  Open: "bg-amber-50 text-amber-700 border-amber-200",
+  "In Progress": "bg-indigo-50 text-indigo-700 border-indigo-200",
+  Resolved: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  Closed: "bg-gray-100 text-gray-600 border-gray-200",
+};

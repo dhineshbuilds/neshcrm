@@ -10,6 +10,7 @@ import {
   Users,
   CalendarClock,
   NotebookPen,
+  MessageSquareWarning,
   Settings,
   Menu,
   X,
@@ -47,6 +48,7 @@ function getPageTitle(pathname: string, base: string, wsName: string): string {
   if (pathname.startsWith(`${base}/meetings`)) return "Meetings";
   if (pathname.startsWith(`${base}/followups`)) return "Meetings";
   if (pathname.startsWith(`${base}/notes`)) return "Notes";
+  if (pathname.startsWith(`${base}/feedback`)) return "Feedback & Issues";
   if (pathname.startsWith(`${base}/settings`)) return "Settings";
   return wsName;
 }
@@ -90,6 +92,13 @@ export function AppShell({
       label: "Notes",
       icon: NotebookPen,
       badge: counts.notes > 0 ? counts.notes : null,
+    },
+    {
+      href: `${base}/feedback`,
+      label: "Feedback",
+      icon: MessageSquareWarning,
+      badge: counts.feedback > 0 ? counts.feedback : null,
+      accent: counts.feedback > 0,
     },
   ];
 
