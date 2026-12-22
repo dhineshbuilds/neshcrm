@@ -15,6 +15,8 @@ import {
   Pencil,
   Trash2,
   X,
+  Copy,
+  Check,
 } from "lucide-react";
 import {
   CONVERSATION_TYPE_LABELS,
@@ -69,8 +71,17 @@ function formatTime(iso: string): string {
   });
 }
 
-function isUrl(value: string): boolean {
-  return /^https?:\/\//i.test(value.trim());
+function normalizeMeetingUrl(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (
+    !trimmed.includes(" ") &&
+    /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(trimmed)
+  ) {
+    return `https://${trimmed}`;
+  }
+  return null;
 }
 
 export function MeetingsView({
@@ -94,11 +105,22 @@ export function MeetingsView({
   const [selectedMeeting, setSelectedMeeting] = useState<MeetingItem | null>(
     null
   );
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [monthCursor, setMonthCursor] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
   const [isPending, startTransition] = useTransition();
+
+  const handleCopyLink = async (id: string, url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 2000);
+    } catch {
+      // Ignore clipboard permission errors
+    }
+  };
 
   const getStatus = (item: MeetingItem) =>
     item.source === "meeting" ? (localStatus[item.dbId] ?? item.status) : item.status;
@@ -346,30 +368,53 @@ export function MeetingsView({
                             {CONVERSATION_TYPE_LABELS[item.type] ?? item.type}
                           </span>
                         </div>
-                        {item.locationOrLink && (
-                          <div
-                            className="mt-1 flex items-center gap-1 text-xs text-gray-500"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            {isUrl(item.locationOrLink) ? (
-                              <a
-                                href={item.locationOrLink}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1 text-[#4500A0] hover:underline"
-                              >
-                                <Video className="h-3 w-3" />
-                                Join link
-                                <ExternalLink className="h-3 w-3" />
-                              </a>
-                            ) : (
-                              <span className="inline-flex items-center gap-1">
-                                <MapPin className="h-3 w-3 text-gray-400" />
-                                {item.locationOrLink}
-                              </span>
-                            )}
-                          </div>
-                        )}
+                        {item.locationOrLink && (() => {
+                          const href = normalizeMeetingUrl(item.locationOrLink);
+                          return (
+                            <div
+                              className="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-500"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {href ? (
+                                <>
+                                  <a
+                                    href={href}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 font-medium text-[#4500A0] hover:underline"
+                                  >
+                                    <Video className="h-3 w-3" />
+                                    Join link
+                                    <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopyLink(item.id, href)}
+                                    title="Copy meeting link"
+                                    className="inline-flex items-center gap-1 rounded border border-gray-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-gray-600 transition hover:border-[#4500A0]/40 hover:text-[#4500A0] cursor-pointer"
+                                  >
+                                    {copiedId === item.id ? (
+                                      <>
+                                        <Check className="h-2.5 w-2.5 text-emerald-600" />
+                                        Copied
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Copy className="h-2.5 w-2.5" />
+                                        Copy
+                                      </>
+                                    )}
+                                  </button>
+                                </>
+                              ) : (
+                                <span className="inline-flex items-center gap-1">
+                                  <MapPin className="h-3 w-3 text-gray-400" />
+                                  {item.locationOrLink}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td
                         className="px-4 py-3 text-xs text-gray-600"
@@ -902,27 +947,51 @@ export function MeetingsView({
                     : ""}
                 </div>
               )}
-              {selectedMeeting.locationOrLink && (
-                <div>
-                  {isUrl(selectedMeeting.locationOrLink) ? (
-                    <a
-                      href={selectedMeeting.locationOrLink}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-medium text-[#4500A0] hover:underline"
-                    >
-                      <Video className="h-3.5 w-3.5" />
-                      Join meeting
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  ) : (
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="h-3.5 w-3.5 text-gray-400" />
-                      {selectedMeeting.locationOrLink}
-                    </span>
-                  )}
-                </div>
-              )}
+              {selectedMeeting.locationOrLink && (() => {
+                const href = normalizeMeetingUrl(selectedMeeting.locationOrLink);
+                return (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {href ? (
+                      <>
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 font-medium text-[#4500A0] hover:underline"
+                        >
+                          <Video className="h-3.5 w-3.5" />
+                          Join meeting
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopyLink(`popup-${selectedMeeting.id}`, href)
+                          }
+                          className="inline-flex items-center gap-1 rounded border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-medium text-gray-600 transition hover:border-[#4500A0]/40 hover:text-[#4500A0] cursor-pointer"
+                        >
+                          {copiedId === `popup-${selectedMeeting.id}` ? (
+                            <>
+                              <Check className="h-3 w-3 text-emerald-600" />
+                              Copied!
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" />
+                              Copy link
+                            </>
+                          )}
+                        </button>
+                      </>
+                    ) : (
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="h-3.5 w-3.5 text-gray-400" />
+                        {selectedMeeting.locationOrLink}
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             {selectedMeeting.notes && (
