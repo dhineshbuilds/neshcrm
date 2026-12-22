@@ -9,6 +9,7 @@ import {
   Building2,
   Users,
   CalendarClock,
+  NotebookPen,
   Settings,
   Menu,
   X,
@@ -45,6 +46,7 @@ function getPageTitle(pathname: string, base: string, wsName: string): string {
   if (pathname.startsWith(`${base}/b2c/`)) return "B2C Details";
   if (pathname.startsWith(`${base}/meetings`)) return "Meetings";
   if (pathname.startsWith(`${base}/followups`)) return "Meetings";
+  if (pathname.startsWith(`${base}/notes`)) return "Notes";
   if (pathname.startsWith(`${base}/settings`)) return "Settings";
   return wsName;
 }
@@ -82,6 +84,12 @@ export function AppShell({
       icon: CalendarClock,
       badge: counts.meetings > 0 ? counts.meetings : null,
       accent: counts.meetings > 0,
+    },
+    {
+      href: `${base}/notes`,
+      label: "Notes",
+      icon: NotebookPen,
+      badge: counts.notes > 0 ? counts.notes : null,
     },
   ];
 
