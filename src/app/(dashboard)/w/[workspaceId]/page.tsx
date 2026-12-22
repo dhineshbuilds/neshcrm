@@ -137,7 +137,7 @@ export default async function WorkspaceDashboardPage({
       value: totalFollowups,
       sub: "Calls, meetings & notes",
       icon: MessageSquare,
-      href: `${base}/followups`,
+      href: `${base}/meetings`,
       color: "text-emerald-600 bg-emerald-50",
     },
   ];

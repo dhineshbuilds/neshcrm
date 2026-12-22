@@ -1,24 +1,21 @@
-import { count, lte, and, eq, isNotNull } from "drizzle-orm";
+import { count, and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { b2bLeads, b2cLeads } from "@/db/schema";
+import { b2bLeads, b2cLeads, meetings } from "@/db/schema";
 
 export interface SidebarCounts {
   b2b: number;
   b2c: number;
-  followups: number;
+  meetings: number;
 }
 
 export async function getSidebarCounts(
   workspaceId: number
 ): Promise<SidebarCounts> {
   if (!db || !workspaceId) {
-    return { b2b: 0, b2c: 0, followups: 0 };
+    return { b2b: 0, b2c: 0, meetings: 0 };
   }
 
-  const endOfToday = new Date();
-  endOfToday.setHours(23, 59, 59, 999);
-
-  const [b2bRes, b2cRes, b2bDueRes, b2cDueRes] = await Promise.all([
+  const [b2bRes, b2cRes, meetingsRes] = await Promise.all([
     db
       .select({ value: count() })
       .from(b2bLeads)
@@ -29,22 +26,11 @@ export async function getSidebarCounts(
       .where(eq(b2cLeads.workspaceId, workspaceId)),
     db
       .select({ value: count() })
-      .from(b2bLeads)
+      .from(meetings)
       .where(
         and(
-          eq(b2bLeads.workspaceId, workspaceId),
-          isNotNull(b2bLeads.nextFollowupAt),
-          lte(b2bLeads.nextFollowupAt, endOfToday)
-        )
-      ),
-    db
-      .select({ value: count() })
-      .from(b2cLeads)
-      .where(
-        and(
-          eq(b2cLeads.workspaceId, workspaceId),
-          isNotNull(b2cLeads.nextFollowupAt),
-          lte(b2cLeads.nextFollowupAt, endOfToday)
+          eq(meetings.workspaceId, workspaceId),
+          inArray(meetings.status, ["upcoming", "rescheduled"])
         )
       ),
   ]);
@@ -52,7 +38,6 @@ export async function getSidebarCounts(
   return {
     b2b: Number(b2bRes[0]?.value ?? 0),
     b2c: Number(b2cRes[0]?.value ?? 0),
-    followups:
-      Number(b2bDueRes[0]?.value ?? 0) + Number(b2cDueRes[0]?.value ?? 0),
+    meetings: Number(meetingsRes[0]?.value ?? 0),
   };
 }

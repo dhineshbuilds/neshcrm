@@ -125,3 +125,31 @@ export const WORKSPACE_ROLE_STYLES: Record<string, string> = {
   editor: "bg-emerald-50 text-emerald-700 ring-emerald-200",
   viewer: "bg-gray-100 text-gray-600 ring-gray-200",
 };
+
+export const MEETING_TYPES = [
+  { value: "online_meeting", label: "Online Meeting" },
+  { value: "onsite_meeting", label: "On-site Meeting" },
+] as const;
+
+export const MEETING_STATUSES = [
+  "upcoming",
+  "completed",
+  "rescheduled",
+  "cancelled",
+] as const;
+
+export type MeetingStatus = (typeof MEETING_STATUSES)[number];
+
+export const MEETING_STATUS_LABELS: Record<string, string> = {
+  upcoming: "Upcoming",
+  completed: "Completed",
+  rescheduled: "Rescheduled",
+  cancelled: "Cancelled",
+};
+
+export const MEETING_STATUS_STYLES: Record<string, string> = {
+  upcoming: "bg-indigo-50 text-indigo-700 border-indigo-200",
+  completed: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  rescheduled: "bg-amber-50 text-amber-700 border-amber-200",
+  cancelled: "bg-rose-50 text-rose-700 border-rose-200",
+};

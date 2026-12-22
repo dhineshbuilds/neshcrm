@@ -253,3 +253,33 @@ export const activities = pgTable(
     ),
   ]
 );
+
+export const meetings = pgTable(
+  "meetings",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    workspaceId: integer("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    type: text("type").default("online_meeting").notNull(), // "online_meeting" | "onsite_meeting"
+    scheduledAt: timestamp("scheduled_at", { mode: "date" }).notNull(),
+    locationOrLink: text("location_or_link"),
+    entityType: text("entity_type"), // "b2b" | "b2c" | null
+    entityId: integer("entity_id"),
+    contactName: text("contact_name"),
+    status: text("status").default("upcoming").notNull(), // "upcoming" | "completed" | "cancelled" | "rescheduled"
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("meetings_workspace_scheduled_idx").on(
+      table.workspaceId,
+      table.scheduledAt
+    ),
+  ]
+);

@@ -43,7 +43,8 @@ function getPageTitle(pathname: string, base: string, wsName: string): string {
   if (pathname.startsWith(`${base}/b2b/`)) return "B2B Details";
   if (pathname === `${base}/b2c`) return "B2C";
   if (pathname.startsWith(`${base}/b2c/`)) return "B2C Details";
-  if (pathname.startsWith(`${base}/followups`)) return "Follow-ups";
+  if (pathname.startsWith(`${base}/meetings`)) return "Meetings";
+  if (pathname.startsWith(`${base}/followups`)) return "Meetings";
   if (pathname.startsWith(`${base}/settings`)) return "Settings";
   return wsName;
 }
@@ -76,11 +77,11 @@ export function AppShell({
     { href: `${base}/b2b`, label: "B2B", icon: Building2, badge: counts.b2b },
     { href: `${base}/b2c`, label: "B2C", icon: Users, badge: counts.b2c },
     {
-      href: `${base}/followups`,
-      label: "Follow-ups",
+      href: `${base}/meetings`,
+      label: "Meetings",
       icon: CalendarClock,
-      badge: counts.followups > 0 ? counts.followups : null,
-      accent: counts.followups > 0,
+      badge: counts.meetings > 0 ? counts.meetings : null,
+      accent: counts.meetings > 0,
     },
   ];
 

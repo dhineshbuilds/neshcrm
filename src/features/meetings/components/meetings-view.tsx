@@ -1,0 +1,959 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
+import {
+  Plus,
+  Calendar as CalendarIcon,
+  Table2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  MapPin,
+  Video,
+  ExternalLink,
+  Pencil,
+  Trash2,
+  X,
+} from "lucide-react";
+import {
+  CONVERSATION_TYPE_LABELS,
+  CONVERSATION_TYPE_STYLES,
+  MEETING_STATUSES,
+  MEETING_STATUS_LABELS,
+  MEETING_STATUS_STYLES,
+  MEETING_TYPES,
+} from "@/config/constants";
+import { SubmitButton } from "@/components/ui/submit-button";
+import {
+  createMeeting,
+  updateMeeting,
+  updateMeetingStatus,
+  deleteMeeting,
+} from "@/features/meetings/actions";
+import type {
+  MeetingItem,
+  MeetingTargetOption,
+} from "@/features/meetings/types";
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function toLocalDateStr(iso: string): string {
+  const d = new Date(iso);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function toLocalTimeStr(iso: string): string {
+  const d = new Date(iso);
+  const h = String(d.getHours()).padStart(2, "0");
+  const min = String(d.getMinutes()).padStart(2, "0");
+  return `${h}:${min}`;
+}
+
+function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function formatTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
+function isUrl(value: string): boolean {
+  return /^https?:\/\//i.test(value.trim());
+}
+
+export function MeetingsView({
+  workspaceId,
+  items,
+  targets,
+}: {
+  workspaceId: number;
+  items: MeetingItem[];
+  targets: MeetingTargetOption[];
+}) {
+  const [view, setView] = useState<"table" | "calendar">("table");
+  const [statusTab, setStatusTab] = useState<
+    "all" | "upcoming" | "completed" | "cancelled"
+  >("all");
+  const [typeFilter, setTypeFilter] = useState("all");
+  const [localStatus, setLocalStatus] = useState<Record<number, string>>({});
+  const [showModal, setShowModal] = useState(false);
+  const [editing, setEditing] = useState<MeetingItem | null>(null);
+  const [prefillDate, setPrefillDate] = useState<string>("");
+  const [selectedMeeting, setSelectedMeeting] = useState<MeetingItem | null>(
+    null
+  );
+  const [monthCursor, setMonthCursor] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
+  const [isPending, startTransition] = useTransition();
+
+  const getStatus = (item: MeetingItem) =>
+    item.source === "meeting" ? (localStatus[item.dbId] ?? item.status) : item.status;
+
+  const filtered = useMemo(() => {
+    return items.filter((item) => {
+      const status =
+        item.source === "meeting"
+          ? (localStatus[item.dbId] ?? item.status)
+          : item.status;
+      if (statusTab !== "all") {
+        if (statusTab === "upcoming") {
+          if (status !== "upcoming" && status !== "rescheduled") return false;
+        } else if (status !== statusTab) {
+          return false;
+        }
+      }
+      if (typeFilter !== "all" && item.type !== typeFilter) return false;
+      return true;
+    });
+  }, [items, statusTab, typeFilter, localStatus]);
+
+  const counts = useMemo(() => {
+    let upcoming = 0;
+    let completed = 0;
+    let cancelled = 0;
+    for (const item of items) {
+      const s =
+        item.source === "meeting"
+          ? (localStatus[item.dbId] ?? item.status)
+          : item.status;
+      if (s === "upcoming" || s === "rescheduled") upcoming++;
+      else if (s === "completed") completed++;
+      else if (s === "cancelled") cancelled++;
+    }
+    return { all: items.length, upcoming, completed, cancelled };
+  }, [items, localStatus]);
+
+  // Calendar grid generation
+  const calendarDays = useMemo(() => {
+    const year = monthCursor.getFullYear();
+    const month = monthCursor.getMonth();
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const cells: Array<{ dateStr: string; day: number; inMonth: boolean }> = [];
+
+    const prevMonthDays = new Date(year, month, 0).getDate();
+    for (let i = firstDay - 1; i >= 0; i--) {
+      const d = prevMonthDays - i;
+      const dt = new Date(year, month - 1, d);
+      cells.push({
+        dateStr: toLocalDateStr(dt.toISOString()),
+        day: d,
+        inMonth: false,
+      });
+    }
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dt = new Date(year, month, d);
+      cells.push({
+        dateStr: toLocalDateStr(dt.toISOString()),
+        day: d,
+        inMonth: true,
+      });
+    }
+
+    while (cells.length % 7 !== 0) {
+      const nextDay = cells.length - firstDay - daysInMonth + 1;
+      const dt = new Date(year, month + 1, nextDay);
+      cells.push({
+        dateStr: toLocalDateStr(dt.toISOString()),
+        day: nextDay,
+        inMonth: false,
+      });
+    }
+
+    return cells;
+  }, [monthCursor]);
+
+  const meetingsByDate = useMemo(() => {
+    const map = new Map<string, MeetingItem[]>();
+    for (const item of filtered) {
+      const key = toLocalDateStr(item.scheduledAt);
+      const list = map.get(key) ?? [];
+      list.push(item);
+      map.set(key, list);
+    }
+    for (const list of map.values()) {
+      list.sort(
+        (a, b) =>
+          new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime()
+      );
+    }
+    return map;
+  }, [filtered]);
+
+  const todayStr = toLocalDateStr(new Date().toISOString());
+
+  const openScheduleModal = (dateStr = "") => {
+    setEditing(null);
+    setPrefillDate(dateStr || todayStr);
+    setShowModal(true);
+  };
+
+  const openEditModal = (item: MeetingItem) => {
+    if (item.source !== "meeting") return;
+    setSelectedMeeting(null);
+    setEditing(item);
+    setPrefillDate(toLocalDateStr(item.scheduledAt));
+    setShowModal(true);
+  };
+
+  const monthLabel = monthCursor.toLocaleDateString("en-IN", {
+    month: "long",
+    year: "numeric",
+  });
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-4">
+      {/* Top Toolbar */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        {/* Status Tabs */}
+        <div className="flex flex-wrap items-center gap-1 rounded-xl bg-gray-100 p-1">
+          {(
+            [
+              { id: "all", label: `All (${counts.all})` },
+              { id: "upcoming", label: `Upcoming (${counts.upcoming})` },
+              { id: "completed", label: `Completed (${counts.completed})` },
+              { id: "cancelled", label: `Cancelled (${counts.cancelled})` },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setStatusTab(tab.id)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+                statusTab === tab.id
+                  ? "bg-white text-gray-900 shadow-xs"
+                  : "text-gray-600 hover:text-gray-900"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Right Controls */}
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+            aria-label="Filter by meeting type"
+            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-700 focus:border-[#4500A0] focus:outline-none cursor-pointer"
+          >
+            <option value="all">All types</option>
+            {MEETING_TYPES.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+
+          {/* Table | Calendar Toggle */}
+          <div className="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5">
+            <button
+              type="button"
+              onClick={() => setView("table")}
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                view === "table"
+                  ? "bg-white text-[#4500A0] shadow-xs"
+                  : "text-gray-600 hover:text-gray-900"
+              }`}
+            >
+              <Table2 className="h-3.5 w-3.5" />
+              Table
+            </button>
+            <button
+              type="button"
+              onClick={() => setView("calendar")}
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition cursor-pointer ${
+                view === "calendar"
+                  ? "bg-white text-[#4500A0] shadow-xs"
+                  : "text-gray-600 hover:text-gray-900"
+              }`}
+            >
+              <CalendarIcon className="h-3.5 w-3.5" />
+              Calendar
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => openScheduleModal()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#4500A0] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#36007D] cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Schedule meeting
+          </button>
+        </div>
+      </div>
+
+      {/* ── TABLE VIEW ─────────────────────────────────────────────────────── */}
+      {view === "table" && (
+        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                <tr className="divide-x divide-gray-200">
+                  <th className="w-14 px-3 py-3 text-center">S.No</th>
+                  <th className="px-4 py-3">Meeting</th>
+                  <th className="px-4 py-3">With</th>
+                  <th className="px-4 py-3">Date &amp; Time</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="w-24 px-3 py-3 text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {filtered.map((item, idx) => {
+                  const status = getStatus(item);
+                  const entityHref =
+                    item.entityType && item.entityId
+                      ? `/w/${workspaceId}/${item.entityType}/${item.entityId}`
+                      : null;
+
+                  return (
+                    <tr
+                      key={item.id}
+                      onClick={() => setSelectedMeeting(item)}
+                      className="divide-x divide-gray-100 transition hover:bg-[#FAF8FF] cursor-pointer"
+                    >
+                      <td className="px-3 py-3 text-center text-xs font-medium text-gray-500 tabular-nums">
+                        {idx + 1}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium text-gray-900">
+                            {item.title}
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              CONVERSATION_TYPE_STYLES[item.type] ??
+                              CONVERSATION_TYPE_STYLES.note
+                            }`}
+                          >
+                            {CONVERSATION_TYPE_LABELS[item.type] ?? item.type}
+                          </span>
+                        </div>
+                        {item.locationOrLink && (
+                          <div
+                            className="mt-1 flex items-center gap-1 text-xs text-gray-500"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {isUrl(item.locationOrLink) ? (
+                              <a
+                                href={item.locationOrLink}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 text-[#4500A0] hover:underline"
+                              >
+                                <Video className="h-3 w-3" />
+                                Join link
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            ) : (
+                              <span className="inline-flex items-center gap-1">
+                                <MapPin className="h-3 w-3 text-gray-400" />
+                                {item.locationOrLink}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                      <td
+                        className="px-4 py-3 text-xs text-gray-600"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {entityHref ? (
+                          <Link
+                            href={entityHref}
+                            className="font-medium text-gray-900 hover:text-[#4500A0]"
+                          >
+                            {item.entityName ?? "View record"}
+                          </Link>
+                        ) : (
+                          <span>{item.entityName ?? "—"}</span>
+                        )}
+                        {item.contactName && (
+                          <div className="text-gray-400">
+                            {item.contactName}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <div className="text-xs font-medium text-gray-900 tabular-nums">
+                          {formatDate(item.scheduledAt)}
+                        </div>
+                        <div className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-gray-500 tabular-nums">
+                          <Clock className="h-3 w-3 text-gray-400" />
+                          {item.source === "meeting"
+                            ? formatTime(item.scheduledAt)
+                            : "Logged"}
+                        </div>
+                      </td>
+                      <td
+                        className="px-4 py-3 whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {item.source === "meeting" ? (
+                          <select
+                            value={status}
+                            disabled={isPending}
+                            onChange={(e) => {
+                              const next = e.target.value;
+                              setLocalStatus((prev) => ({
+                                ...prev,
+                                [item.dbId]: next,
+                              }));
+                              startTransition(async () => {
+                                await updateMeetingStatus(
+                                  workspaceId,
+                                  item.dbId,
+                                  next
+                                );
+                              });
+                            }}
+                            className={`rounded-full border px-2.5 py-1 text-xs font-medium cursor-pointer focus:outline-none disabled:opacity-60 ${
+                              MEETING_STATUS_STYLES[status] ??
+                              MEETING_STATUS_STYLES.upcoming
+                            }`}
+                          >
+                            {MEETING_STATUSES.map((s) => (
+                              <option
+                                key={s}
+                                value={s}
+                                className="bg-white text-gray-900"
+                              >
+                                {MEETING_STATUS_LABELS[s]}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                            Completed
+                          </span>
+                        )}
+                      </td>
+                      <td
+                        className="px-3 py-3 text-center whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {item.source === "meeting" ? (
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(item)}
+                              title="Edit meeting"
+                              className="rounded-md p-1.5 text-gray-400 hover:bg-purple-50 hover:text-[#4500A0] cursor-pointer"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              onClick={() =>
+                                startTransition(async () => {
+                                  await deleteMeeting(workspaceId, item.dbId);
+                                })
+                              }
+                              title="Delete meeting"
+                              className="rounded-md p-1.5 text-gray-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ) : entityHref ? (
+                          <Link
+                            href={entityHref}
+                            className="text-xs font-medium text-[#4500A0] hover:underline"
+                          >
+                            Open
+                          </Link>
+                        ) : (
+                          <span className="text-xs text-gray-300">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+                {filtered.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="px-4 py-14 text-center text-sm text-gray-500"
+                    >
+                      No meetings found. Click{" "}
+                      <strong>+ Schedule meeting</strong> to add one with a date
+                      and time.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ── CALENDAR VIEW ──────────────────────────────────────────────────── */}
+      {view === "calendar" && (
+        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
+          <div className="flex items-center justify-between border-b border-gray-200 px-5 py-3.5">
+            <h2 className="text-sm font-semibold text-gray-900">
+              {monthLabel}
+            </h2>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const now = new Date();
+                  setMonthCursor(
+                    new Date(now.getFullYear(), now.getMonth(), 1)
+                  );
+                }}
+                className="rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 cursor-pointer"
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                aria-label="Previous month"
+                onClick={() =>
+                  setMonthCursor(
+                    (d) => new Date(d.getFullYear(), d.getMonth() - 1, 1)
+                  )
+                }
+                className="rounded-lg border border-gray-200 p-1.5 text-gray-600 hover:bg-gray-50 cursor-pointer"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Next month"
+                onClick={() =>
+                  setMonthCursor(
+                    (d) => new Date(d.getFullYear(), d.getMonth() + 1, 1)
+                  )
+                }
+                className="rounded-lg border border-gray-200 p-1.5 text-gray-600 hover:bg-gray-50 cursor-pointer"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-7 border-b border-gray-200 bg-gray-50 text-center text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+            {WEEKDAYS.map((day) => (
+              <div
+                key={day}
+                className="border-r border-gray-200 py-2.5 last:border-r-0"
+              >
+                {day}
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-7 divide-x divide-y divide-gray-200">
+            {calendarDays.map((cell) => {
+              const dayMeetings = meetingsByDate.get(cell.dateStr) ?? [];
+              const isToday = cell.dateStr === todayStr;
+
+              return (
+                <div
+                  key={cell.dateStr}
+                  onClick={() => openScheduleModal(cell.dateStr)}
+                  className={`min-h-[112px] p-2 transition hover:bg-[#FAF8FF] cursor-pointer ${
+                    cell.inMonth ? "bg-white" : "bg-gray-50/60"
+                  }`}
+                >
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <span
+                      className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${
+                        isToday
+                          ? "bg-[#4500A0] text-white"
+                          : cell.inMonth
+                            ? "text-gray-800"
+                            : "text-gray-400"
+                      }`}
+                    >
+                      {cell.day}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1">
+                    {dayMeetings.map((m) => {
+                      const isOnsite = m.type === "onsite_meeting";
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedMeeting(m);
+                          }}
+                          className={`block w-full truncate rounded-md px-1.5 py-1 text-left text-[11px] font-medium transition cursor-pointer ${
+                            isOnsite
+                              ? "bg-amber-50 text-amber-800 hover:bg-amber-100"
+                              : "bg-sky-50 text-sky-800 hover:bg-sky-100"
+                          }`}
+                        >
+                          {m.source === "meeting" && (
+                            <span className="mr-1 font-semibold tabular-nums">
+                              {formatTime(m.scheduledAt)}
+                            </span>
+                          )}
+                          {m.title}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ── SCHEDULE / EDIT MEETING MODAL ──────────────────────────────────── */}
+      {showModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        >
+          <div
+            className="fixed inset-0 bg-gray-900/40 backdrop-blur-xs"
+            onClick={() => {
+              setShowModal(false);
+              setEditing(null);
+            }}
+          />
+          <div className="relative z-10 w-full max-w-lg rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-gray-900">
+                {editing ? "Edit meeting" : "Schedule meeting"}
+              </h3>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => {
+                  setShowModal(false);
+                  setEditing(null);
+                }}
+                className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form
+              action={async (fd) => {
+                if (editing) {
+                  await updateMeeting(fd);
+                } else {
+                  await createMeeting(fd);
+                }
+                setShowModal(false);
+                setEditing(null);
+              }}
+              className="space-y-3"
+            >
+              <input type="hidden" name="workspaceId" value={workspaceId} />
+              {editing && (
+                <input type="hidden" name="id" value={editing.dbId} />
+              )}
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-gray-700">
+                  Meeting title <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  name="title"
+                  required
+                  autoFocus
+                  defaultValue={editing?.title ?? ""}
+                  placeholder="e.g. Founder Demo Call"
+                  className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Type
+                  </label>
+                  <select
+                    name="type"
+                    defaultValue={editing?.type ?? "online_meeting"}
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none cursor-pointer"
+                  >
+                    {MEETING_TYPES.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Date <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    name="date"
+                    type="date"
+                    required
+                    defaultValue={
+                      editing
+                        ? toLocalDateStr(editing.scheduledAt)
+                        : prefillDate || todayStr
+                    }
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Time <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    name="time"
+                    type="time"
+                    required
+                    defaultValue={
+                      editing ? toLocalTimeStr(editing.scheduledAt) : "10:00"
+                    }
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    With (B2B / B2C)
+                  </label>
+                  <select
+                    name="target"
+                    defaultValue={
+                      editing?.entityType && editing?.entityId
+                        ? `${editing.entityType}:${editing.entityId}`
+                        : ""
+                    }
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none cursor-pointer"
+                  >
+                    <option value="">General (not linked)</option>
+                    {targets.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Contact person
+                  </label>
+                  <input
+                    name="contactName"
+                    defaultValue={editing?.contactName ?? ""}
+                    placeholder="e.g. Mr. Mohan"
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-[1.5fr_1fr]">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Meeting link or location
+                  </label>
+                  <input
+                    name="locationOrLink"
+                    defaultValue={editing?.locationOrLink ?? ""}
+                    placeholder="https://meet.google.com/... or Campus address"
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Status
+                  </label>
+                  <select
+                    name="status"
+                    defaultValue={editing?.status ?? "upcoming"}
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none cursor-pointer"
+                  >
+                    {MEETING_STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {MEETING_STATUS_LABELS[s]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-gray-700">
+                  Agenda / Notes
+                </label>
+                <textarea
+                  name="notes"
+                  rows={4}
+                  defaultValue={editing?.notes ?? ""}
+                  placeholder="Key points to cover, preparation notes, or meeting summary..."
+                  className="w-full min-h-[100px] resize-y rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm leading-relaxed focus:border-[#4500A0] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowModal(false);
+                    setEditing(null);
+                  }}
+                  className="rounded-lg border border-gray-200 px-4 py-2 text-xs font-medium text-gray-600 hover:bg-gray-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <SubmitButton
+                  pendingText={editing ? "Saving..." : "Scheduling..."}
+                >
+                  {editing ? "Save changes" : "Schedule meeting"}
+                </SubmitButton>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── MEETING DETAIL POPUP ───────────────────────────────────────────── */}
+      {selectedMeeting && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        >
+          <div
+            className="fixed inset-0 bg-gray-900/40 backdrop-blur-xs"
+            onClick={() => setSelectedMeeting(null)}
+          />
+          <div className="relative z-10 w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      CONVERSATION_TYPE_STYLES[selectedMeeting.type] ??
+                      CONVERSATION_TYPE_STYLES.note
+                    }`}
+                  >
+                    {CONVERSATION_TYPE_LABELS[selectedMeeting.type] ??
+                      selectedMeeting.type}
+                  </span>
+                  <span className="text-[11px] text-gray-400">
+                    {selectedMeeting.source === "activity"
+                      ? "Logged from record"
+                      : MEETING_STATUS_LABELS[selectedMeeting.status] ??
+                        selectedMeeting.status}
+                  </span>
+                </div>
+                <h3 className="mt-1.5 text-base font-bold text-gray-900">
+                  {selectedMeeting.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => setSelectedMeeting(null)}
+                className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-1.5 rounded-xl bg-gray-50 p-3 text-xs text-gray-600">
+              <div className="flex items-center gap-2">
+                <CalendarIcon className="h-3.5 w-3.5 text-gray-400" />
+                <span>
+                  {formatDate(selectedMeeting.scheduledAt)}
+                  {selectedMeeting.source === "meeting" &&
+                    ` · ${formatTime(selectedMeeting.scheduledAt)}`}
+                </span>
+              </div>
+              {(selectedMeeting.entityName || selectedMeeting.contactName) && (
+                <div>
+                  <strong className="text-gray-700">With:</strong>{" "}
+                  {selectedMeeting.entityName}
+                  {selectedMeeting.contactName
+                    ? ` · ${selectedMeeting.contactName}`
+                    : ""}
+                </div>
+              )}
+              {selectedMeeting.locationOrLink && (
+                <div>
+                  {isUrl(selectedMeeting.locationOrLink) ? (
+                    <a
+                      href={selectedMeeting.locationOrLink}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 font-medium text-[#4500A0] hover:underline"
+                    >
+                      <Video className="h-3.5 w-3.5" />
+                      Join meeting
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  ) : (
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin className="h-3.5 w-3.5 text-gray-400" />
+                      {selectedMeeting.locationOrLink}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {selectedMeeting.notes && (
+              <p className="whitespace-pre-wrap text-sm leading-relaxed text-gray-700">
+                {selectedMeeting.notes}
+              </p>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              {selectedMeeting.entityType && selectedMeeting.entityId && (
+                <Link
+                  href={`/w/${workspaceId}/${selectedMeeting.entityType}/${selectedMeeting.entityId}`}
+                  onClick={() => setSelectedMeeting(null)}
+                  className="rounded-lg border border-gray-200 px-3.5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                >
+                  Open record
+                </Link>
+              )}
+              {selectedMeeting.source === "meeting" && (
+                <button
+                  type="button"
+                  onClick={() => openEditModal(selectedMeeting)}
+                  className="rounded-lg bg-[#4500A0] px-4 py-2 text-xs font-semibold text-white hover:bg-[#36007D] cursor-pointer"
+                >
+                  Edit
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
