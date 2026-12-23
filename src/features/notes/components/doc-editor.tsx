@@ -26,7 +26,7 @@ import {
   Printer,
   Highlighter,
   Type,
-  PanelLeft,
+  ArrowLeft,
 } from "lucide-react";
 import { saveNoteContent } from "@/features/notes/actions";
 import type { NoteItem } from "@/features/notes/types";
@@ -340,8 +340,7 @@ export function DocEditor({
   note,
   folderName,
   initialMode = "read",
-  showSidebarToggle = false,
-  onToggleSidebar,
+  onBack,
   onSaved,
   onDelete,
   onDirtyChange,
@@ -350,8 +349,7 @@ export function DocEditor({
   note: NoteItem;
   folderName: string;
   initialMode?: "read" | "edit";
-  showSidebarToggle?: boolean;
-  onToggleSidebar?: () => void;
+  onBack?: () => void;
   onSaved: (updated: NoteItem) => void;
   onDelete: () => void;
   onDirtyChange?: (dirty: boolean) => void;
@@ -523,19 +521,16 @@ export function DocEditor({
       {/* ── Top Document Action Bar ────────────────────────────────────────── */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 bg-white px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          {showSidebarToggle && (
+          {onBack && (
             <button
               type="button"
-              onClick={onToggleSidebar}
-              title="Toggle documents panel"
-              className="rounded-lg border border-gray-200 p-1.5 text-gray-500 hover:bg-gray-50 hover:text-gray-800 cursor-pointer"
+              onClick={onBack}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-600 transition hover:bg-gray-50 hover:text-[#4500A0] cursor-pointer"
             >
-              <PanelLeft className="h-4 w-4" />
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{folderName}</span>
             </button>
           )}
-          <span className="hidden sm:inline-flex items-center rounded-md bg-[#F3ECFF] px-2 py-0.5 text-[11px] font-medium text-[#4500A0]">
-            {folderName}
-          </span>
           <span className="text-xs text-gray-400">
             {isPending ? (
               "Saving..."
