@@ -201,86 +201,91 @@ export function NotesView({
             </button>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredFolders.map((folder) => {
-              const count = folderCounts.get(folder.id) ?? 0;
-              return (
-                <div
-                  key={folder.id}
-                  onClick={() => handleOpenFolder(folder.id)}
-                  className="group flex flex-col justify-between rounded-2xl border border-gray-200 bg-white p-5 transition hover:border-[#4500A0]/40 hover:bg-[#FAF8FF]/50 cursor-pointer"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F3ECFF] text-[#4500A0]">
-                        <Folder className="h-5 w-5" />
-                      </span>
-                      <div className="min-w-0">
-                        <h3 className="truncate text-sm font-semibold text-gray-900 group-hover:text-[#4500A0]">
-                          {folder.name}
-                        </h3>
-                        <p className="text-xs text-gray-500">
+          <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                  <tr className="divide-x divide-gray-200">
+                    <th className="px-4 py-2.5">Name</th>
+                    <th className="w-44 px-4 py-2.5">Date modified</th>
+                    <th className="w-36 px-4 py-2.5">Documents</th>
+                    <th className="w-24 px-3 py-2.5 text-center">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {filteredFolders.map((folder) => {
+                    const count = folderCounts.get(folder.id) ?? 0;
+                    return (
+                      <tr
+                        key={folder.id}
+                        onClick={() => handleOpenFolder(folder.id)}
+                        className="group divide-x divide-gray-100 transition hover:bg-[#FAF8FF] cursor-pointer"
+                      >
+                        <td className="px-4 py-2.5">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <Folder className="h-4 w-4 shrink-0 fill-amber-200 text-amber-500" />
+                            <span className="truncate font-medium text-gray-900 group-hover:text-[#4500A0]">
+                              {folder.name}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-2.5 text-xs text-gray-500 whitespace-nowrap tabular-nums">
+                          {formatShortDate(folder.updatedAt)}
+                        </td>
+                        <td className="px-4 py-2.5 text-xs text-gray-500 whitespace-nowrap tabular-nums">
                           {count} {count === 1 ? "document" : "documents"}
-                        </p>
-                      </div>
-                    </div>
+                        </td>
+                        <td
+                          className="px-3 py-2 text-center whitespace-nowrap"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingFolder(folder);
+                                setShowFolderModal(true);
+                              }}
+                              title="Rename folder"
+                              className="rounded-md p-1.5 text-gray-400 transition hover:bg-purple-50 hover:text-[#4500A0] cursor-pointer"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeletingFolder(folder)}
+                              title="Delete folder"
+                              className="rounded-md p-1.5 text-gray-400 transition hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
 
-                    <div
-                      className="flex shrink-0 items-center gap-1"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingFolder(folder);
-                          setShowFolderModal(true);
-                        }}
-                        title="Rename folder"
-                        className="rounded-lg p-1.5 text-gray-400 transition hover:bg-purple-50 hover:text-[#4500A0] cursor-pointer"
+                  {filteredFolders.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={4}
+                        className="px-4 py-14 text-center text-sm text-gray-500"
                       >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeletingFolder(folder)}
-                        title="Delete folder"
-                        className="rounded-lg p-1.5 text-gray-400 transition hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <p className="mt-4 border-t border-gray-100 pt-3 text-[11px] text-gray-400">
-                    Updated {formatShortDate(folder.updatedAt)}
-                  </p>
-                </div>
-              );
-            })}
-
-            <button
-              type="button"
-              onClick={() => {
-                setEditingFolder(null);
-                setShowFolderModal(true);
-              }}
-              className="flex min-h-[120px] flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-white/60 p-5 text-center transition hover:border-[#4500A0]/50 hover:bg-[#FAF8FF] cursor-pointer"
-            >
-              <FolderPlus className="mb-1.5 h-5 w-5 text-[#4500A0]" />
-              <span className="text-xs font-semibold text-gray-800">
-                New folder
-              </span>
-              <span className="mt-0.5 text-[11px] text-gray-500">
-                Organize related documents
-              </span>
-            </button>
-          </div>
-
-          {folders.length > 0 && filteredFolders.length === 0 && (
-            <div className="py-10 text-center text-sm text-gray-500">
-              No folders match &ldquo;{search}&rdquo;.
+                        {folders.length === 0 ? (
+                          <>
+                            No folders yet. Click <strong>+ New folder</strong>{" "}
+                            to create one.
+                          </>
+                        ) : (
+                          <>No folders match &ldquo;{search}&rdquo;.</>
+                        )}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
-          )}
+          </div>
         </div>
       )}
 
