@@ -194,10 +194,12 @@ const DOC_PROSE_CLASSES =
 
 function ToolbarButton({
   title,
+  active = false,
   onClick,
   children,
 }: {
   title: string;
+  active?: boolean;
   onClick: () => void;
   children: React.ReactNode;
 }) {
@@ -206,16 +208,131 @@ function ToolbarButton({
       type="button"
       title={title}
       aria-label={title}
+      aria-pressed={active}
       onMouseDown={(e) => {
         // Keep selection inside contentEditable
         e.preventDefault();
         onClick();
       }}
-      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-gray-600 transition hover:bg-gray-100 hover:text-gray-900 cursor-pointer"
+      className={`inline-flex h-8 w-8 items-center justify-center rounded-md transition cursor-pointer ${
+        active
+          ? "bg-[#F3ECFF] text-[#4500A0] ring-1 ring-[#4500A0]/25"
+          : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+      }`}
     >
       {children}
     </button>
   );
+}
+
+interface ActiveFormats {
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+  strikeThrough: boolean;
+  highlight: boolean;
+  foreColor: boolean;
+  alignLeft: boolean;
+  alignCenter: boolean;
+  alignRight: boolean;
+  bulletList: boolean;
+  orderedList: boolean;
+  blockquote: boolean;
+  blockTag: "P" | "H1" | "H2" | "H3";
+}
+
+const DEFAULT_FORMATS: ActiveFormats = {
+  bold: false,
+  italic: false,
+  underline: false,
+  strikeThrough: false,
+  highlight: false,
+  foreColor: false,
+  alignLeft: false,
+  alignCenter: false,
+  alignRight: false,
+  bulletList: false,
+  orderedList: false,
+  blockquote: false,
+  blockTag: "P",
+};
+
+function isColorPurple(value: string): boolean {
+  const v = value.toLowerCase().replace(/\s+/g, "");
+  return v.includes("#4500a0") || v.includes("rgb(69,0,160)");
+}
+
+function isHighlightActive(value: string): boolean {
+  const v = value.toLowerCase().replace(/\s+/g, "");
+  if (!v || v === "transparent" || v === "rgba(0,0,0,0)") return false;
+  if (v === "rgb(255,255,255)" || v === "#ffffff" || v === "#fff") return false;
+  return true;
+}
+
+function readSelectionFormats(editor: HTMLDivElement | null): ActiveFormats {
+  if (!editor || typeof document === "undefined") return DEFAULT_FORMATS;
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) return DEFAULT_FORMATS;
+  const anchor = sel.anchorNode;
+  if (!anchor || !editor.contains(anchor)) return DEFAULT_FORMATS;
+
+  const safeState = (cmd: string) => {
+    try {
+      return document.queryCommandState(cmd);
+    } catch {
+      return false;
+    }
+  };
+  const safeVal = (cmd: string) => {
+    try {
+      return String(document.queryCommandValue(cmd) || "");
+    } catch {
+      return "";
+    }
+  };
+
+  // Check computed styles on the nearest element too (reliable for collapsed cursors)
+  let el: HTMLElement | null =
+    anchor.nodeType === Node.ELEMENT_NODE
+      ? (anchor as HTMLElement)
+      : anchor.parentElement;
+  let computedBg = "";
+  let computedColor = "";
+  while (el && el !== editor) {
+    const cs = window.getComputedStyle(el);
+    if (!computedBg && isHighlightActive(cs.backgroundColor)) {
+      computedBg = cs.backgroundColor;
+    }
+    if (!computedColor && isColorPurple(cs.color)) {
+      computedColor = cs.color;
+    }
+    el = el.parentElement;
+  }
+
+  const rawBlock = safeVal("formatBlock").toUpperCase().replace(/[<>]/g, "");
+  const blockTag: "P" | "H1" | "H2" | "H3" =
+    rawBlock === "H1" || rawBlock === "H2" || rawBlock === "H3"
+      ? rawBlock
+      : "P";
+
+  return {
+    bold: safeState("bold"),
+    italic: safeState("italic"),
+    underline: safeState("underline"),
+    strikeThrough: safeState("strikeThrough"),
+    highlight:
+      isHighlightActive(safeVal("hiliteColor")) ||
+      isHighlightActive(safeVal("backColor")) ||
+      Boolean(computedBg),
+    foreColor: isColorPurple(safeVal("foreColor")) || Boolean(computedColor),
+    alignLeft: safeState("justifyLeft"),
+    alignCenter: safeState("justifyCenter"),
+    alignRight: safeState("justifyRight"),
+    bulletList: safeState("insertUnorderedList"),
+    orderedList: safeState("insertOrderedList"),
+    blockquote: rawBlock === "BLOCKQUOTE",
+    blockTag,
+  };
 }
 
 export function DocEditor({
@@ -247,8 +364,24 @@ export function DocEditor({
   const [isDirty, setIsDirty] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [formats, setFormats] = useState<ActiveFormats>(DEFAULT_FORMATS);
   const [isPending, startTransition] = useTransition();
   const editorRef = useRef<HTMLDivElement | null>(null);
+
+  const refreshFormats = () => {
+    setFormats(readSelectionFormats(editorRef.current));
+  };
+
+  // Track active formatting whenever selection moves in Edit mode
+  useEffect(() => {
+    if (mode !== "edit") return;
+    const onSelectionChange = () => {
+      setFormats(readSelectionFormats(editorRef.current));
+    };
+    document.addEventListener("selectionchange", onSelectionChange);
+    return () =>
+      document.removeEventListener("selectionchange", onSelectionChange);
+  }, [mode]);
 
   // Sync contentEditable DOM when entering Edit mode
   useEffect(() => {
@@ -317,6 +450,49 @@ export function DocEditor({
     const next = editorRef.current.innerHTML;
     setHtmlContent(next);
     markDirty(true);
+    refreshFormats();
+  };
+
+  const handleToggleHighlight = () => {
+    if (mode !== "edit" || !editorRef.current) return;
+    editorRef.current.focus();
+    if (formats.highlight) {
+      // Disable highlight cleanly for both selected text and next typed chars
+      const ok = document.execCommand("hiliteColor", false, "transparent");
+      if (!ok) {
+        document.execCommand("backColor", false, "transparent");
+      }
+      // Also handle browsers that leave an empty background span around collapsed cursor
+      const sel = window.getSelection();
+      if (sel && sel.isCollapsed) {
+        document.execCommand("hiliteColor", false, "inherit");
+      }
+    } else {
+      const ok = document.execCommand("hiliteColor", false, "#FEF08A");
+      if (!ok) {
+        document.execCommand("backColor", false, "#FEF08A");
+      }
+    }
+    setHtmlContent(editorRef.current.innerHTML);
+    markDirty(true);
+    refreshFormats();
+  };
+
+  const handleToggleTextColor = () => {
+    if (mode !== "edit" || !editorRef.current) return;
+    editorRef.current.focus();
+    if (formats.foreColor) {
+      document.execCommand("foreColor", false, "#1f2937");
+    } else {
+      document.execCommand("foreColor", false, "#4500A0");
+    }
+    setHtmlContent(editorRef.current.innerHTML);
+    markDirty(true);
+    refreshFormats();
+  };
+
+  const handleToggleBlockquote = () => {
+    exec("formatBlock", formats.blockquote ? "P" : "BLOCKQUOTE");
   };
 
   const handleInsertLink = () => {
@@ -470,10 +646,9 @@ export function DocEditor({
 
           <select
             aria-label="Text style"
-            defaultValue="P"
+            value={formats.blockTag}
             onChange={(e) => {
               exec("formatBlock", e.target.value);
-              e.target.value = "P";
             }}
             className="h-8 rounded-md border border-gray-200 bg-white px-2 text-xs font-medium text-gray-700 focus:border-[#4500A0] focus:outline-none cursor-pointer"
           >
@@ -485,23 +660,30 @@ export function DocEditor({
 
           <span className="mx-1.5 h-5 w-px bg-gray-200" />
 
-          <ToolbarButton title="Bold (Ctrl+B)" onClick={() => exec("bold")}>
+          <ToolbarButton
+            title="Bold (Ctrl+B)"
+            active={formats.bold}
+            onClick={() => exec("bold")}
+          >
             <Bold className="h-3.5 w-3.5" />
           </ToolbarButton>
           <ToolbarButton
             title="Italic (Ctrl+I)"
+            active={formats.italic}
             onClick={() => exec("italic")}
           >
             <Italic className="h-3.5 w-3.5" />
           </ToolbarButton>
           <ToolbarButton
             title="Underline (Ctrl+U)"
+            active={formats.underline}
             onClick={() => exec("underline")}
           >
             <Underline className="h-3.5 w-3.5" />
           </ToolbarButton>
           <ToolbarButton
             title="Strikethrough"
+            active={formats.strikeThrough}
             onClick={() => exec("strikeThrough")}
           >
             <Strikethrough className="h-3.5 w-3.5" />
@@ -510,14 +692,24 @@ export function DocEditor({
           <span className="mx-1.5 h-5 w-px bg-gray-200" />
 
           <ToolbarButton
-            title="Text color (Purple)"
-            onClick={() => exec("foreColor", "#4500A0")}
+            title={
+              formats.foreColor
+                ? "Reset text color"
+                : "Text color (Purple)"
+            }
+            active={formats.foreColor}
+            onClick={handleToggleTextColor}
           >
             <Type className="h-3.5 w-3.5 text-[#4500A0]" />
           </ToolbarButton>
           <ToolbarButton
-            title="Highlight (Yellow)"
-            onClick={() => exec("hiliteColor", "#FEF08A")}
+            title={
+              formats.highlight
+                ? "Remove highlight"
+                : "Highlight (Yellow)"
+            }
+            active={formats.highlight}
+            onClick={handleToggleHighlight}
           >
             <Highlighter className="h-3.5 w-3.5 text-amber-600" />
           </ToolbarButton>
@@ -526,18 +718,21 @@ export function DocEditor({
 
           <ToolbarButton
             title="Align left"
+            active={formats.alignLeft}
             onClick={() => exec("justifyLeft")}
           >
             <AlignLeft className="h-3.5 w-3.5" />
           </ToolbarButton>
           <ToolbarButton
             title="Align center"
+            active={formats.alignCenter}
             onClick={() => exec("justifyCenter")}
           >
             <AlignCenter className="h-3.5 w-3.5" />
           </ToolbarButton>
           <ToolbarButton
             title="Align right"
+            active={formats.alignRight}
             onClick={() => exec("justifyRight")}
           >
             <AlignRight className="h-3.5 w-3.5" />
@@ -547,19 +742,22 @@ export function DocEditor({
 
           <ToolbarButton
             title="Bullet list"
+            active={formats.bulletList}
             onClick={() => exec("insertUnorderedList")}
           >
             <List className="h-3.5 w-3.5" />
           </ToolbarButton>
           <ToolbarButton
             title="Numbered list"
+            active={formats.orderedList}
             onClick={() => exec("insertOrderedList")}
           >
             <ListOrdered className="h-3.5 w-3.5" />
           </ToolbarButton>
           <ToolbarButton
-            title="Quote block"
-            onClick={() => exec("formatBlock", "BLOCKQUOTE")}
+            title={formats.blockquote ? "Remove quote" : "Quote block"}
+            active={formats.blockquote}
+            onClick={handleToggleBlockquote}
           >
             <Quote className="h-3.5 w-3.5" />
           </ToolbarButton>
@@ -636,7 +834,10 @@ export function DocEditor({
               onInput={(e) => {
                 setHtmlContent(e.currentTarget.innerHTML);
                 markDirty(true);
+                refreshFormats();
               }}
+              onKeyUp={refreshFormats}
+              onMouseUp={refreshFormats}
               data-placeholder="Start writing your document..."
               className={`${DOC_PROSE_CLASSES} min-h-[420px] focus:outline-none empty:before:text-gray-300 empty:before:content-[attr(data-placeholder)]`}
             />
