@@ -18,9 +18,9 @@ import {
   renameNoteFolder,
   deleteNoteFolder,
   createNote,
-  updateNote,
   deleteNote,
 } from "@/features/notes/actions";
+import { DocEditor } from "@/features/notes/components/doc-editor";
 import type { NoteFolderItem, NoteItem } from "@/features/notes/types";
 
 function formatShortDate(iso: string): string {
@@ -31,16 +31,32 @@ function formatShortDate(iso: string): string {
   });
 }
 
+function stripTagsPreview(content: string): string {
+  return (content || "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function NotesView({
   workspaceId,
   folders,
-  notes,
+  notes: initialNotes,
 }: {
   workspaceId: number;
   folders: NoteFolderItem[];
   notes: NoteItem[];
 }) {
+  const [noteList, setNoteList] = useState<NoteItem[]>(initialNotes);
   const [activeFolderId, setActiveFolderId] = useState<number | null>(null);
+  const [activeNoteId, setActiveNoteId] = useState<number | null>(null);
+  const [editorInitialMode, setEditorInitialMode] = useState<"read" | "edit">(
+    "read"
+  );
+  const [editorDirty, setEditorDirty] = useState(false);
+  const [showDocsPanel, setShowDocsPanel] = useState(true);
   const [search, setSearch] = useState("");
   const [showFolderModal, setShowFolderModal] = useState(false);
   const [editingFolder, setEditingFolder] = useState<NoteFolderItem | null>(
@@ -49,8 +65,6 @@ export function NotesView({
   const [deletingFolder, setDeletingFolder] = useState<NoteFolderItem | null>(
     null
   );
-  const [showNoteModal, setShowNoteModal] = useState(false);
-  const [editingNote, setEditingNote] = useState<NoteItem | null>(null);
   const [deletingNote, setDeletingNote] = useState<NoteItem | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -68,20 +82,100 @@ export function NotesView({
   const folderNotes = useMemo(() => {
     if (!activeFolder) return [];
     const q = search.trim().toLowerCase();
-    return notes.filter((n) => {
+    return noteList.filter((n) => {
       if (n.folderId !== activeFolder.id) return false;
       if (!q) return true;
       return (
-        n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q)
+        n.title.toLowerCase().includes(q) ||
+        stripTagsPreview(n.content).toLowerCase().includes(q)
       );
     });
-  }, [notes, activeFolder, search]);
+  }, [noteList, activeFolder, search]);
+
+  const activeNote = useMemo(() => {
+    if (!activeFolder) return null;
+    if (activeNoteId !== null) {
+      const found = noteList.find(
+        (n) => n.id === activeNoteId && n.folderId === activeFolder.id
+      );
+      if (found) return found;
+    }
+    return noteList.find((n) => n.folderId === activeFolder.id) ?? null;
+  }, [noteList, activeFolder, activeNoteId]);
+
+  const confirmDiscardIfDirty = (): boolean => {
+    if (!editorDirty) return true;
+    return window.confirm(
+      "You have unsaved changes in this document. Switch without saving?"
+    );
+  };
+
+  const handleOpenFolder = (folderId: number) => {
+    setSearch("");
+    setActiveFolderId(folderId);
+    const first = noteList.find((n) => n.folderId === folderId) ?? null;
+    setActiveNoteId(first ? first.id : null);
+    setEditorInitialMode("read");
+    setEditorDirty(false);
+    setShowDocsPanel(true);
+  };
+
+  const handleBackToFolders = () => {
+    if (!confirmDiscardIfDirty()) return;
+    setSearch("");
+    setActiveFolderId(null);
+    setActiveNoteId(null);
+    setEditorDirty(false);
+  };
+
+  const handleSelectNote = (noteId: number) => {
+    if (activeNote?.id === noteId) return;
+    if (!confirmDiscardIfDirty()) return;
+    setActiveNoteId(noteId);
+    setEditorInitialMode("read");
+    setEditorDirty(false);
+  };
+
+  const handleCreateDoc = () => {
+    if (!activeFolder) return;
+    if (!confirmDiscardIfDirty()) return;
+
+    startTransition(async () => {
+      const fd = new FormData();
+      fd.set("workspaceId", String(workspaceId));
+      fd.set("folderId", String(activeFolder.id));
+      fd.set("title", "Untitled document");
+      fd.set("content", "");
+      const created = await createNote(fd);
+      if (created) {
+        setNoteList((prev) => [created, ...prev]);
+        setActiveNoteId(created.id);
+        setEditorInitialMode("edit");
+        setEditorDirty(false);
+      }
+    });
+  };
+
+  const handleSavedNote = (updated: NoteItem) => {
+    setNoteList((prev) =>
+      prev.map((n) => (n.id === updated.id ? updated : n))
+    );
+  };
+
+  // Compute live counts per folder so creating/deleting docs updates outside view
+  const folderCounts = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const n of noteList) {
+      map.set(n.folderId, (map.get(n.folderId) ?? 0) + 1);
+    }
+    return map;
+  }, [noteList]);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="mx-auto max-w-[1400px] space-y-5">
       {/* ── VIEW 1: FOLDERS GRID (OUTSIDE) ─────────────────────────────────── */}
       {!activeFolder && (
-        <>
+        <div className="mx-auto max-w-6xl space-y-5">
           <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative flex-1 max-w-sm">
               <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -108,62 +202,61 @@ export function NotesView({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredFolders.map((folder) => (
-              <div
-                key={folder.id}
-                onClick={() => {
-                  setSearch("");
-                  setActiveFolderId(folder.id);
-                }}
-                className="group flex flex-col justify-between rounded-2xl border border-gray-200 bg-white p-5 transition hover:border-[#4500A0]/40 hover:bg-[#FAF8FF]/50 cursor-pointer"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F3ECFF] text-[#4500A0]">
-                      <Folder className="h-5 w-5" />
-                    </span>
-                    <div className="min-w-0">
-                      <h3 className="truncate text-sm font-semibold text-gray-900 group-hover:text-[#4500A0]">
-                        {folder.name}
-                      </h3>
-                      <p className="text-xs text-gray-500">
-                        {folder.noteCount}{" "}
-                        {folder.noteCount === 1 ? "note" : "notes"}
-                      </p>
+            {filteredFolders.map((folder) => {
+              const count = folderCounts.get(folder.id) ?? 0;
+              return (
+                <div
+                  key={folder.id}
+                  onClick={() => handleOpenFolder(folder.id)}
+                  className="group flex flex-col justify-between rounded-2xl border border-gray-200 bg-white p-5 transition hover:border-[#4500A0]/40 hover:bg-[#FAF8FF]/50 cursor-pointer"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F3ECFF] text-[#4500A0]">
+                        <Folder className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className="truncate text-sm font-semibold text-gray-900 group-hover:text-[#4500A0]">
+                          {folder.name}
+                        </h3>
+                        <p className="text-xs text-gray-500">
+                          {count} {count === 1 ? "document" : "documents"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div
+                      className="flex shrink-0 items-center gap-1"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingFolder(folder);
+                          setShowFolderModal(true);
+                        }}
+                        title="Rename folder"
+                        className="rounded-lg p-1.5 text-gray-400 transition hover:bg-purple-50 hover:text-[#4500A0] cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeletingFolder(folder)}
+                        title="Delete folder"
+                        className="rounded-lg p-1.5 text-gray-400 transition hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </div>
 
-                  <div
-                    className="flex shrink-0 items-center gap-1"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingFolder(folder);
-                        setShowFolderModal(true);
-                      }}
-                      title="Rename folder"
-                      className="rounded-lg p-1.5 text-gray-400 transition hover:bg-purple-50 hover:text-[#4500A0] cursor-pointer"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeletingFolder(folder)}
-                      title="Delete folder"
-                      className="rounded-lg p-1.5 text-gray-400 transition hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+                  <p className="mt-4 border-t border-gray-100 pt-3 text-[11px] text-gray-400">
+                    Updated {formatShortDate(folder.updatedAt)}
+                  </p>
                 </div>
-
-                <p className="mt-4 border-t border-gray-100 pt-3 text-[11px] text-gray-400">
-                  Updated {formatShortDate(folder.updatedAt)}
-                </p>
-              </div>
-            ))}
+              );
+            })}
 
             <button
               type="button"
@@ -178,7 +271,7 @@ export function NotesView({
                 New folder
               </span>
               <span className="mt-0.5 text-[11px] text-gray-500">
-                Organize related notes
+                Organize related documents
               </span>
             </button>
           </div>
@@ -188,125 +281,165 @@ export function NotesView({
               No folders match &ldquo;{search}&rdquo;.
             </div>
           )}
-        </>
+        </div>
       )}
 
-      {/* ── VIEW 2: NOTES INSIDE FOLDER ────────────────────────────────────── */}
+      {/* ── VIEW 2: WORD DOCS WORKSPACE INSIDE FOLDER ──────────────────────── */}
       {activeFolder && (
-        <>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div className="space-y-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setSearch("");
-                  setActiveFolderId(null);
-                }}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 transition hover:text-[#4500A0] cursor-pointer"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                All folders
-              </button>
-              <div className="flex items-center gap-2.5">
-                <Folder className="h-5 w-5 text-[#4500A0]" />
-                <h2 className="text-xl font-bold tracking-tight text-gray-900">
-                  {activeFolder.name}
-                </h2>
-                <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-600 tabular-nums">
-                  {folderNotes.length}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
-                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search notes..."
-                  className="w-52 rounded-lg border border-gray-200 bg-white py-2 pr-3 pl-9 text-xs text-gray-900 placeholder:text-gray-400 focus:border-[#4500A0] focus:outline-none"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingNote(null);
-                  setShowNoteModal(true);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#4500A0] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#36007D] cursor-pointer"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                New note
-              </button>
-            </div>
-          </div>
-
-          {folderNotes.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-16 text-center">
-              <FileText className="mb-2 h-6 w-6 text-[#4500A0]" />
-              <p className="text-sm font-semibold text-gray-900">
-                No notes in {activeFolder.name} yet
-              </p>
-              <p className="mt-1 text-xs text-gray-500">
-                Click <strong>+ New note</strong> to write your first note here.
-              </p>
-            </div>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {folderNotes.map((note) => (
-                <div
-                  key={note.id}
-                  onClick={() => {
-                    setEditingNote(note);
-                    setShowNoteModal(true);
-                  }}
-                  className="group flex flex-col justify-between rounded-2xl border border-gray-200 bg-white p-5 transition hover:border-[#4500A0]/40 hover:shadow-xs cursor-pointer"
+        <div className="flex min-h-[calc(100vh-140px)] flex-col gap-4 lg:flex-row">
+          {/* Left Documents Switcher Sidebar */}
+          {showDocsPanel && (
+            <aside className="flex w-full shrink-0 flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white lg:w-72 print:hidden">
+              <div className="border-b border-gray-100 p-4 space-y-3">
+                <button
+                  type="button"
+                  onClick={handleBackToFolders}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 transition hover:text-[#4500A0] cursor-pointer"
                 >
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-sm font-semibold text-gray-900 group-hover:text-[#4500A0]">
-                        {note.title}
-                      </h3>
-                      <div
-                        className="flex shrink-0 items-center gap-1"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingNote(note);
-                            setShowNoteModal(true);
-                          }}
-                          title="Edit note"
-                          className="rounded-lg p-1 text-gray-400 hover:bg-purple-50 hover:text-[#4500A0] cursor-pointer"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeletingNote(note)}
-                          title="Delete note"
-                          className="rounded-lg p-1 text-gray-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                    <p className="mt-2 line-clamp-4 whitespace-pre-wrap text-xs leading-relaxed text-gray-600">
-                      {note.content || "Empty note"}
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  All folders
+                </button>
+
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Folder className="h-4 w-4 shrink-0 text-[#4500A0]" />
+                    <h2 className="truncate text-sm font-bold text-gray-900">
+                      {activeFolder.name}
+                    </h2>
+                    <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-600 tabular-nums">
+                      {folderNotes.length}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+                    <input
+                      type="text"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Search docs..."
+                      className="w-full rounded-lg border border-gray-200 bg-gray-50 py-1.5 pr-2.5 pl-8 text-xs text-gray-900 placeholder:text-gray-400 focus:border-[#4500A0] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={handleCreateDoc}
+                    title="New document"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#4500A0] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#36007D] disabled:opacity-60 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    New
+                  </button>
+                </div>
+              </div>
+
+              <div className="max-h-60 overflow-y-auto p-2 lg:max-h-none lg:flex-1 space-y-1">
+                {folderNotes.length === 0 ? (
+                  <div className="px-3 py-8 text-center">
+                    <p className="text-xs font-medium text-gray-500">
+                      No documents yet
+                    </p>
+                    <p className="mt-1 text-[11px] text-gray-400">
+                      Click <strong>+ New</strong> to create one.
                     </p>
                   </div>
+                ) : (
+                  folderNotes.map((note) => {
+                    const isActive = activeNote?.id === note.id;
+                    const preview = stripTagsPreview(note.content);
 
-                  <p className="mt-4 border-t border-gray-100 pt-2.5 text-[11px] text-gray-400">
-                    Updated {formatShortDate(note.updatedAt)}
-                  </p>
-                </div>
-              ))}
+                    return (
+                      <div
+                        key={note.id}
+                        onClick={() => handleSelectNote(note.id)}
+                        className={`group flex items-start justify-between gap-2 rounded-xl px-3 py-2.5 transition cursor-pointer ${
+                          isActive
+                            ? "bg-[#F3ECFF] text-[#4500A0]"
+                            : "text-gray-700 hover:bg-gray-50"
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-start gap-2.5">
+                          <FileText
+                            className={`mt-0.5 h-4 w-4 shrink-0 ${
+                              isActive ? "text-[#4500A0]" : "text-gray-400"
+                            }`}
+                          />
+                          <div className="min-w-0">
+                            <p
+                              className={`truncate text-xs font-semibold ${
+                                isActive ? "text-[#4500A0]" : "text-gray-900"
+                              }`}
+                            >
+                              {note.title}
+                            </p>
+                            <p className="mt-0.5 line-clamp-1 text-[11px] text-gray-500">
+                              {preview || "Empty document"}
+                            </p>
+                            <p className="mt-1 text-[10px] text-gray-400">
+                              {formatShortDate(note.updatedAt)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeletingNote(note);
+                          }}
+                          title="Delete document"
+                          className="shrink-0 rounded-md p-1 text-gray-400 opacity-0 transition group-hover:opacity-100 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </aside>
+          )}
+
+          {/* Right Word Docs Viewer & Editor */}
+          {activeNote ? (
+            <DocEditor
+              key={`${activeNote.id}-${editorInitialMode}`}
+              workspaceId={workspaceId}
+              note={activeNote}
+              folderName={activeFolder.name}
+              initialMode={editorInitialMode}
+              showSidebarToggle
+              onToggleSidebar={() => setShowDocsPanel((v) => !v)}
+              onSaved={handleSavedNote}
+              onDelete={() => setDeletingNote(activeNote)}
+              onDirtyChange={setEditorDirty}
+            />
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-20 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3ECFF] text-[#4500A0]">
+                <FileText className="h-6 w-6" />
+              </span>
+              <h3 className="mt-3 text-sm font-semibold text-gray-900">
+                No documents in {activeFolder.name} yet
+              </h3>
+              <p className="mt-1 text-xs text-gray-500">
+                Create a Word-style document to read, format, and edit here.
+              </p>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={handleCreateDoc}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[#4500A0] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#36007D] disabled:opacity-60 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                New document
+              </button>
             </div>
           )}
-        </>
+        </div>
       )}
 
       {/* ── CREATE / RENAME FOLDER MODAL ───────────────────────────────────── */}
@@ -392,108 +525,6 @@ export function NotesView({
         </div>
       )}
 
-      {/* ── CREATE / EDIT NOTE MODAL ───────────────────────────────────────── */}
-      {showNoteModal && activeFolder && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-        >
-          <div
-            className="fixed inset-0 bg-gray-900/40 backdrop-blur-xs"
-            onClick={() => {
-              setShowNoteModal(false);
-              setEditingNote(null);
-            }}
-          />
-          <div className="relative z-10 w-full max-w-2xl rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-semibold text-gray-900">
-                  {editingNote ? "Edit note" : "New note"}
-                </h3>
-                <p className="text-[11px] text-gray-500">
-                  Folder: {activeFolder.name}
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Close"
-                onClick={() => {
-                  setShowNoteModal(false);
-                  setEditingNote(null);
-                }}
-                className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form
-              action={async (fd) => {
-                if (editingNote) {
-                  await updateNote(fd);
-                } else {
-                  await createNote(fd);
-                }
-                setShowNoteModal(false);
-                setEditingNote(null);
-              }}
-              className="space-y-3"
-            >
-              <input type="hidden" name="workspaceId" value={workspaceId} />
-              <input type="hidden" name="folderId" value={activeFolder.id} />
-              {editingNote && (
-                <input type="hidden" name="id" value={editingNote.id} />
-              )}
-
-              <div>
-                <label className="mb-1 block text-xs font-medium text-gray-700">
-                  Title <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  name="title"
-                  required
-                  autoFocus
-                  defaultValue={editingNote?.title ?? ""}
-                  placeholder="Note title..."
-                  className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-medium focus:border-[#4500A0] focus:bg-white focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-medium text-gray-700">
-                  Content
-                </label>
-                <textarea
-                  name="content"
-                  rows={10}
-                  defaultValue={editingNote?.content ?? ""}
-                  placeholder="Write your note here..."
-                  className="w-full min-h-[220px] resize-y rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm leading-relaxed focus:border-[#4500A0] focus:bg-white focus:outline-none"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowNoteModal(false);
-                    setEditingNote(null);
-                  }}
-                  className="rounded-lg border border-gray-200 px-4 py-2 text-xs font-medium text-gray-600 hover:bg-gray-50 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <SubmitButton pendingText="Saving...">
-                  {editingNote ? "Save changes" : "Save note"}
-                </SubmitButton>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
       {/* ── DELETE FOLDER CONFIRM ──────────────────────────────────────────── */}
       {deletingFolder && (
         <div
@@ -512,7 +543,8 @@ export function NotesView({
             <p className="mt-1.5 text-xs text-gray-500">
               This will permanently delete{" "}
               <strong className="text-gray-800">{deletingFolder.name}</strong>{" "}
-              and all {deletingFolder.noteCount} notes inside it.
+              and all {folderCounts.get(deletingFolder.id) ?? 0} documents
+              inside it.
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <button
@@ -528,6 +560,9 @@ export function NotesView({
                 onClick={() =>
                   startTransition(async () => {
                     await deleteNoteFolder(workspaceId, deletingFolder.id);
+                    setNoteList((prev) =>
+                      prev.filter((n) => n.folderId !== deletingFolder.id)
+                    );
                     setDeletingFolder(null);
                   })
                 }
@@ -540,7 +575,7 @@ export function NotesView({
         </div>
       )}
 
-      {/* ── DELETE NOTE CONFIRM ────────────────────────────────────────────── */}
+      {/* ── DELETE DOCUMENT CONFIRM ────────────────────────────────────────── */}
       {deletingNote && (
         <div
           role="dialog"
@@ -553,7 +588,7 @@ export function NotesView({
           />
           <div className="relative z-10 w-full max-w-sm rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl">
             <h3 className="text-sm font-semibold text-gray-900">
-              Delete note?
+              Delete document?
             </h3>
             <p className="mt-1.5 text-xs text-gray-500">
               Permanently delete{" "}
@@ -572,7 +607,13 @@ export function NotesView({
                 disabled={isPending}
                 onClick={() =>
                   startTransition(async () => {
-                    await deleteNote(workspaceId, deletingNote.id);
+                    const targetId = deletingNote.id;
+                    await deleteNote(workspaceId, targetId);
+                    setNoteList((prev) => prev.filter((n) => n.id !== targetId));
+                    if (activeNoteId === targetId) {
+                      setActiveNoteId(null);
+                      setEditorDirty(false);
+                    }
                     setDeletingNote(null);
                   })
                 }

@@ -84,7 +84,7 @@ export async function createNote(formData: FormData) {
   const folderId = Number(formData.get("folderId"));
   const title = String(formData.get("title") || "").trim();
   const content = String(formData.get("content") || "");
-  if (!workspaceId || !folderId || !title) return;
+  if (!workspaceId || !folderId || !title) return null;
 
   await requireWorkspaceRole(userId, workspaceId, EDIT_ROLES);
 
@@ -99,15 +99,24 @@ export async function createNote(formData: FormData) {
       )
     )
     .limit(1);
-  if (!folderRows[0]) return;
+  if (!folderRows[0]) return null;
 
-  await database.insert(notes).values({
-    userId,
-    workspaceId,
-    folderId,
-    title,
-    content,
-  });
+  const [created] = await database
+    .insert(notes)
+    .values({
+      userId,
+      workspaceId,
+      folderId,
+      title,
+      content,
+    })
+    .returning({
+      id: notes.id,
+      folderId: notes.folderId,
+      title: notes.title,
+      content: notes.content,
+      updatedAt: notes.updatedAt,
+    });
 
   await database
     .update(noteFolders)
@@ -115,6 +124,55 @@ export async function createNote(formData: FormData) {
     .where(eq(noteFolders.id, folderId));
 
   revalidatePath(`/w/${workspaceId}/notes`);
+
+  return created
+    ? {
+        id: created.id,
+        folderId: created.folderId,
+        title: created.title,
+        content: created.content,
+        updatedAt: created.updatedAt.toISOString(),
+      }
+    : null;
+}
+
+export async function saveNoteContent(
+  workspaceId: number,
+  id: number,
+  title: string,
+  content: string
+) {
+  const userId = await requireUserId();
+  const database = getDatabase();
+
+  const cleanTitle = title.trim();
+  if (!workspaceId || !id || !cleanTitle) return null;
+
+  await requireWorkspaceRole(userId, workspaceId, EDIT_ROLES);
+
+  const [updated] = await database
+    .update(notes)
+    .set({ title: cleanTitle, content, updatedAt: new Date() })
+    .where(and(eq(notes.id, id), eq(notes.workspaceId, workspaceId)))
+    .returning({
+      id: notes.id,
+      folderId: notes.folderId,
+      title: notes.title,
+      content: notes.content,
+      updatedAt: notes.updatedAt,
+    });
+
+  revalidatePath(`/w/${workspaceId}/notes`);
+
+  return updated
+    ? {
+        id: updated.id,
+        folderId: updated.folderId,
+        title: updated.title,
+        content: updated.content,
+        updatedAt: updated.updatedAt.toISOString(),
+      }
+    : null;
 }
 
 export async function updateNote(formData: FormData) {
