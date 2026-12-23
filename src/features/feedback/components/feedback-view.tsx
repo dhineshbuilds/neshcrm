@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import {
   Search,
   Plus,
+  Eye,
   Pencil,
   Trash2,
   X,
@@ -157,7 +158,7 @@ export function FeedbackView({
                 <th className="px-4 py-3">Reported By</th>
                 <th className="px-4 py-3">Priority</th>
                 <th className="px-4 py-3">Status</th>
-                <th className="w-24 px-3 py-3 text-center">Actions</th>
+                <th className="w-28 px-3 py-3 text-center">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -168,8 +169,7 @@ export function FeedbackView({
                 return (
                   <tr
                     key={item.id}
-                    onClick={() => setViewing(item)}
-                    className="divide-x divide-gray-100 transition hover:bg-[#FAF8FF] cursor-pointer"
+                    className="divide-x divide-gray-100 transition hover:bg-[#FAF8FF]"
                   >
                     <td className="px-3 py-3 text-center text-xs font-medium text-gray-500 tabular-nums">
                       {idx + 1}
@@ -200,10 +200,7 @@ export function FeedbackView({
                         {item.source} · {formatShortDate(item.createdAt)}
                       </div>
                     </td>
-                    <td
-                      className="px-4 py-3 whitespace-nowrap"
-                      onClick={(e) => e.stopPropagation()}
-                    >
+                    <td className="px-4 py-3 whitespace-nowrap">
                       <select
                         value={priority}
                         disabled={isPending}
@@ -238,10 +235,7 @@ export function FeedbackView({
                         ))}
                       </select>
                     </td>
-                    <td
-                      className="px-4 py-3 whitespace-nowrap"
-                      onClick={(e) => e.stopPropagation()}
-                    >
+                    <td className="px-4 py-3 whitespace-nowrap">
                       <select
                         value={status}
                         disabled={isPending}
@@ -276,11 +270,17 @@ export function FeedbackView({
                         ))}
                       </select>
                     </td>
-                    <td
-                      className="px-3 py-3 text-center whitespace-nowrap"
-                      onClick={(e) => e.stopPropagation()}
-                    >
+                    <td className="px-3 py-3 text-center whitespace-nowrap">
                       <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setViewing(item)}
+                          title="View feedback"
+                          aria-label={`View ${item.title}`}
+                          className="rounded-md p-1.5 text-gray-400 hover:bg-purple-50 hover:text-[#4500A0] cursor-pointer"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => {
