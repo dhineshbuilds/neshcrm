@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { b2bLeads, b2bContacts, activities } from "@/db/schema";
 import { getWorkspaceRole } from "@/lib/workspace-access";
@@ -17,17 +17,48 @@ export async function getB2BOrganizations(
   const role = await getWorkspaceRole(userId, workspaceId);
   if (!role) return [];
 
-  return db
+  const orgRows = await db
     .select({
       id: b2bLeads.id,
       organization: b2bLeads.organization,
       segment: b2bLeads.segment,
       location: b2bLeads.location,
       status: b2bLeads.status,
+      email: b2bLeads.email,
+      decisionMaker: b2bLeads.decisionMaker,
     })
     .from(b2bLeads)
     .where(eq(b2bLeads.workspaceId, workspaceId))
     .orderBy(asc(b2bLeads.id));
+
+  if (orgRows.length === 0) return [];
+
+  const contacts = await db
+    .select({
+      b2bLeadId: b2bContacts.b2bLeadId,
+      name: b2bContacts.name,
+      email: b2bContacts.email,
+    })
+    .from(b2bContacts)
+    .where(
+      inArray(
+        b2bContacts.b2bLeadId,
+        orgRows.map((o) => o.id)
+      )
+    );
+
+  const contactMap = new Map<number, string[]>();
+  for (const c of contacts) {
+    const list = contactMap.get(c.b2bLeadId) ?? [];
+    if (c.name) list.push(c.name);
+    if (c.email) list.push(c.email);
+    contactMap.set(c.b2bLeadId, list);
+  }
+
+  return orgRows.map((o) => ({
+    ...o,
+    searchContacts: contactMap.get(o.id) ?? [],
+  }));
 }
 
 export async function getB2BOrganizationDetail(

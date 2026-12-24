@@ -60,7 +60,15 @@ export function B2BTable({
       const currentStatus = localStatus[r.id] ?? r.status;
       if (segment !== "All" && r.segment !== segment) return false;
       if (q) {
-        const hay = [r.organization, r.location, r.segment, currentStatus]
+        const hay = [
+          r.organization,
+          r.location,
+          r.segment,
+          currentStatus,
+          r.email,
+          r.decisionMaker,
+          ...(r.searchContacts ?? []),
+        ]
           .filter(Boolean)
           .join(" ")
           .toLowerCase();
@@ -79,7 +87,7 @@ export function B2BTable({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search organization, location, segment..."
+            placeholder="Search organization, email, contact, location, segment..."
             className="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pr-3 pl-9 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#4500A0] focus:bg-white focus:outline-none"
           />
         </div>

@@ -4,6 +4,9 @@ export interface B2BRow {
   segment: string;
   location: string | null;
   status: string;
+  email?: string | null;
+  decisionMaker?: string | null;
+  searchContacts?: string[];
 }
 
 export interface B2BContactItem {
