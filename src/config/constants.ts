@@ -6,6 +6,7 @@ export const B2B_STATUSES = [
   "Demo completed",
   "Trial started",
   "Converted",
+  "Rejected",
 ] as const;
 
 export type B2BStatus = (typeof B2B_STATUSES)[number];
@@ -26,6 +27,7 @@ export const B2B_STATUS_STYLES: Record<string, string> = {
   "Demo completed": "bg-teal-50 text-teal-700 border-teal-200",
   "Trial started": "bg-amber-50 text-amber-700 border-amber-200",
   Converted: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  Rejected: "bg-rose-50 text-rose-700 border-rose-200",
 };
 
 export const CONVERSATION_TYPES = [
