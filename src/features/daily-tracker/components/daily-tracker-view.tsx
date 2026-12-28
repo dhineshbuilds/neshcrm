@@ -86,6 +86,8 @@ function SummaryContent({ text }: { text: string }) {
 export function DailyTrackerView({ workspaceId, data }: DailyTrackerViewProps) {
   const [logs, setLogs] = useState<DailyLogEntry[]>(data.logs);
   const [search, setSearch] = useState("");
+  const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
+  const [monthFilter, setMonthFilter] = useState<string>("all");
   const [showModal, setShowModal] = useState(false);
   const [editingDate, setEditingDate] = useState(data.todayKey);
   const [summaryDraft, setSummaryDraft] = useState("");
@@ -95,15 +97,41 @@ export function DailyTrackerView({ workspaceId, data }: DailyTrackerViewProps) {
   const [deleting, setDeleting] = useState<DailyLogEntry | null>(null);
   const [isPending, startTransition] = useTransition();
 
+  const availableMonths = useMemo(() => {
+    const set = new Set<string>();
+    for (const log of logs) {
+      if (log.logDate.length >= 7) set.add(log.logDate.slice(0, 7));
+    }
+    return Array.from(set).sort((a, b) => b.localeCompare(a));
+  }, [logs]);
+
+  const formatMonthLabel = (ym: string) => {
+    const [y, m] = ym.split("-").map(Number);
+    return new Intl.DateTimeFormat("en-IN", {
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(Date.UTC(y, m - 1, 1)));
+  };
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return logs.filter((log) => {
-      if (!q) return true;
-      return `${log.logDate} ${formatShortDate(log.logDate)} ${log.summary} ${log.nextPlan}`
-        .toLowerCase()
-        .includes(q);
-    });
-  }, [logs, search]);
+    return logs
+      .filter((log) => {
+        if (monthFilter !== "all" && !log.logDate.startsWith(monthFilter)) {
+          return false;
+        }
+        if (!q) return true;
+        return `${log.logDate} ${formatShortDate(log.logDate)} ${log.summary} ${log.nextPlan}`
+          .toLowerCase()
+          .includes(q);
+      })
+      .sort((a, b) =>
+        sortOrder === "newest"
+          ? b.logDate.localeCompare(a.logDate)
+          : a.logDate.localeCompare(b.logDate)
+      );
+  }, [logs, search, monthFilter, sortOrder]);
 
   const openAddModal = () => {
     const existingToday = logs.find((l) => l.logDate === data.todayKey);
@@ -193,6 +221,30 @@ export function DailyTrackerView({ workspaceId, data }: DailyTrackerViewProps) {
             className="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pr-3 pl-9 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#4500A0] focus:bg-white focus:outline-none"
           />
         </div>
+
+        <select
+          value={monthFilter}
+          onChange={(e) => setMonthFilter(e.target.value)}
+          className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 focus:border-[#4500A0] focus:outline-none"
+        >
+          <option value="all">All months</option>
+          {availableMonths.map((ym) => (
+            <option key={ym} value={ym}>
+              {formatMonthLabel(ym)}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={sortOrder}
+          onChange={(e) =>
+            setSortOrder(e.target.value === "oldest" ? "oldest" : "newest")
+          }
+          className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 focus:border-[#4500A0] focus:outline-none"
+        >
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+        </select>
 
         <span className="text-xs font-medium tabular-nums text-gray-500">
           {filtered.length} of {logs.length}
