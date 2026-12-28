@@ -9,6 +9,7 @@ import {
   Building2,
   Users,
   CalendarClock,
+  CalendarCheck2,
   NotebookPen,
   MessageSquareWarning,
   Settings,
@@ -45,6 +46,7 @@ function getPageTitle(pathname: string, base: string, wsName: string): string {
   if (pathname.startsWith(`${base}/b2b/`)) return "B2B Details";
   if (pathname === `${base}/b2c`) return "B2C";
   if (pathname.startsWith(`${base}/b2c/`)) return "B2C Details";
+  if (pathname.startsWith(`${base}/daily-tracker`)) return "Daily Summary";
   if (pathname.startsWith(`${base}/meetings`)) return "Meetings";
   if (pathname.startsWith(`${base}/followups`)) return "Meetings";
   if (pathname.startsWith(`${base}/notes`)) return "Notes";
@@ -80,6 +82,12 @@ export function AppShell({
     },
     { href: `${base}/b2b`, label: "B2B", icon: Building2, badge: counts.b2b },
     { href: `${base}/b2c`, label: "B2C", icon: Users, badge: counts.b2c },
+    {
+      href: `${base}/daily-tracker`,
+      label: "Daily Summary",
+      icon: CalendarCheck2,
+      badge: null,
+    },
     {
       href: `${base}/meetings`,
       label: "Meetings",

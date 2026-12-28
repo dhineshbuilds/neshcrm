@@ -348,3 +348,28 @@ export const feedbackItems = pgTable(
   },
   (table) => [index("feedback_items_workspace_id_idx").on(table.workspaceId)]
 );
+
+export const dailyLogs = pgTable(
+  "daily_logs",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    workspaceId: integer("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    logDate: text("log_date").notNull(), // YYYY-MM-DD (IST)
+    summary: text("summary").default("").notNull(),
+    nextPlan: text("next_plan").default("").notNull(),
+    createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("daily_logs_workspace_id_idx").on(table.workspaceId),
+    uniqueIndex("daily_logs_workspace_date_idx").on(
+      table.workspaceId,
+      table.logDate
+    ),
+  ]
+);
