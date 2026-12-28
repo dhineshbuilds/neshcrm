@@ -66,10 +66,36 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     error: "/login",
   },
   callbacks: {
-    signIn({ user }) {
-      if (allowedEmails.length === 0) return true;
-      const email = user.email?.toLowerCase();
-      return Boolean(email && allowedEmails.includes(email));
+    async signIn({ user, account }) {
+      if (allowedEmails.length > 0) {
+        const email = user.email?.toLowerCase();
+        if (!email || !allowedEmails.includes(email)) return false;
+      }
+
+      // Persist fresh OAuth tokens & scopes for existing Google accounts
+      // (DrizzleAdapter does not update existing rows on subsequent sign-ins)
+      if (db && account?.provider === "google" && account.providerAccountId) {
+        const updateSet: Record<string, unknown> = {
+          access_token: account.access_token ?? undefined,
+          expires_at: account.expires_at ?? undefined,
+          scope: account.scope ?? undefined,
+          id_token: account.id_token ?? undefined,
+        };
+        if (account.refresh_token) {
+          updateSet.refresh_token = account.refresh_token;
+        }
+        await db
+          .update(accounts)
+          .set(updateSet)
+          .where(
+            and(
+              eq(accounts.provider, account.provider),
+              eq(accounts.providerAccountId, account.providerAccountId)
+            )
+          );
+      }
+
+      return true;
     },
     session({ session, user, token }) {
       const userId =
