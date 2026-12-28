@@ -19,6 +19,9 @@ export interface MeetingItem {
 export interface MeetingTargetOption {
   value: string; // "b2b:<id>" | "b2c:<id>"
   label: string;
+  name: string;
   entityType: "b2b" | "b2c";
   entityId: number;
+  contactName: string | null;
+  email: string | null;
 }

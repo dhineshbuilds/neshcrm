@@ -104,6 +104,17 @@ export function MeetingsView({
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState<MeetingItem | null>(null);
   const [prefillDate, setPrefillDate] = useState<string>("");
+  const [modalTitle, setModalTitle] = useState("");
+  const [modalType, setModalType] = useState<"online_meeting" | "onsite_meeting">("online_meeting");
+  const [modalDate, setModalDate] = useState("");
+  const [modalTime, setModalTime] = useState("10:00");
+  const [modalDuration, setModalDuration] = useState(30);
+  const [modalTarget, setModalTarget] = useState("");
+  const [modalContact, setModalContact] = useState("");
+  const [modalAttendeeEmail, setModalAttendeeEmail] = useState("");
+  const [modalLocation, setModalLocation] = useState("");
+  const [modalShowCustomLink, setModalShowCustomLink] = useState(false);
+  const [modalSyncCalendar, setModalSyncCalendar] = useState(true);
   const [selectedMeeting, setSelectedMeeting] = useState<MeetingItem | null>(
     null
   );
@@ -221,17 +232,88 @@ export function MeetingsView({
 
   const todayStr = toLocalDateStr(new Date().toISOString());
 
+  const getNextHalfHourStr = () => {
+    const now = new Date();
+    now.setMinutes(now.getMinutes() < 30 ? 30 : 60, 0, 0);
+    return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  };
+
+  const formatTimePreview = (dateStr: string, timeStr: string, mins: number) => {
+    if (!dateStr || !timeStr) return "";
+    const start = new Date(`${dateStr}T${timeStr}:00+05:30`);
+    if (Number.isNaN(start.getTime())) return "";
+    const end = new Date(start.getTime() + mins * 60 * 1000);
+    const day = start.toLocaleDateString("en-IN", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      timeZone: "Asia/Kolkata",
+    });
+    const t1 = start.toLocaleTimeString("en-IN", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+      timeZone: "Asia/Kolkata",
+    });
+    const t2 = end.toLocaleTimeString("en-IN", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+      timeZone: "Asia/Kolkata",
+    });
+    return `${day} · ${t1} – ${t2} IST`;
+  };
+
+  const handleTargetChange = (value: string) => {
+    setModalTarget(value);
+    const found = targets.find((t) => t.value === value);
+    if (!found) return;
+    if (found.contactName) setModalContact(found.contactName);
+    if (found.email) setModalAttendeeEmail(found.email);
+    if (!modalTitle.trim()) {
+      setModalTitle(`MyGyan AI Demo — ${found.name}`);
+    }
+  };
+
   const openScheduleModal = (dateStr = "") => {
+    const d = dateStr || todayStr;
     setEditing(null);
-    setPrefillDate(dateStr || todayStr);
+    setPrefillDate(d);
+    setModalTitle("");
+    setModalType("online_meeting");
+    setModalDate(d);
+    setModalTime(getNextHalfHourStr());
+    setModalDuration(30);
+    setModalTarget("");
+    setModalContact("");
+    setModalAttendeeEmail("");
+    setModalLocation("");
+    setModalShowCustomLink(false);
+    setModalSyncCalendar(calendarConnected);
     setShowModal(true);
   };
 
   const openEditModal = (item: MeetingItem) => {
     if (item.source !== "meeting") return;
+    const d = toLocalDateStr(item.scheduledAt);
     setSelectedMeeting(null);
     setEditing(item);
-    setPrefillDate(toLocalDateStr(item.scheduledAt));
+    setPrefillDate(d);
+    setModalTitle(item.title);
+    setModalType(item.type);
+    setModalDate(d);
+    setModalTime(toLocalTimeStr(item.scheduledAt));
+    setModalDuration(30);
+    setModalTarget(
+      item.entityType && item.entityId
+        ? `${item.entityType}:${item.entityId}`
+        : ""
+    );
+    setModalContact(item.contactName ?? "");
+    setModalAttendeeEmail(item.attendeeEmail ?? "");
+    setModalLocation(item.locationOrLink ?? "");
+    setModalShowCustomLink(Boolean(item.locationOrLink));
+    setModalSyncCalendar(Boolean(item.googleEventId));
     setShowModal(true);
   };
 
@@ -685,11 +767,18 @@ export function MeetingsView({
               setEditing(null);
             }}
           />
-          <div className="relative z-10 w-full max-w-lg rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-gray-900">
-                {editing ? "Edit meeting" : "Schedule meeting"}
-              </h3>
+          <div className="relative z-10 w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-2xl border border-gray-200 bg-white shadow-2xl">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-100 bg-white px-6 py-4">
+              <div>
+                <h3 className="text-base font-semibold text-gray-900">
+                  {editing ? "Edit meeting" : "Schedule meeting"}
+                </h3>
+                {formatTimePreview(modalDate, modalTime, modalDuration) && (
+                  <p className="mt-0.5 text-xs text-gray-500">
+                    {formatTimePreview(modalDate, modalTime, modalDuration)}
+                  </p>
+                )}
+              </div>
               <button
                 type="button"
                 aria-label="Close"
@@ -713,135 +802,177 @@ export function MeetingsView({
                 setShowModal(false);
                 setEditing(null);
               }}
-              className="space-y-3"
+              className="space-y-5 p-6"
             >
               <input type="hidden" name="workspaceId" value={workspaceId} />
+              <input type="hidden" name="type" value={modalType} />
+              <input type="hidden" name="durationMinutes" value={modalDuration} />
               {editing && (
                 <input type="hidden" name="id" value={editing.dbId} />
               )}
 
-              <div>
-                <label className="mb-1 block text-xs font-medium text-gray-700">
-                  Meeting title <span className="text-rose-500">*</span>
-                </label>
+              {/* Section 1: Details */}
+              <div className="space-y-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+                  Details
+                </p>
+
                 <input
                   name="title"
                   required
                   autoFocus
-                  defaultValue={editing?.title ?? ""}
-                  placeholder="e.g. Founder Demo Call"
-                  className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none"
+                  value={modalTitle}
+                  onChange={(e) => setModalTitle(e.target.value)}
+                  placeholder="Meeting title (e.g. MyGyan AI Demo — Unico)"
+                  className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm font-medium text-gray-900 placeholder:font-normal placeholder:text-gray-400 focus:border-[#4500A0] focus:bg-white focus:outline-none"
                 />
-              </div>
 
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-gray-700">
-                    Type
-                  </label>
-                  <select
-                    name="type"
-                    defaultValue={editing?.type ?? "online_meeting"}
-                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none cursor-pointer"
+                {/* Segmented Online / In-person Toggle */}
+                <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-gray-100 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setModalType("online_meeting")}
+                    className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
+                      modalType === "online_meeting"
+                        ? "bg-white text-[#4500A0] shadow-xs"
+                        : "text-gray-600 hover:text-gray-900"
+                    }`}
                   >
-                    {MEETING_TYPES.map((t) => (
-                      <option key={t.value} value={t.value}>
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-gray-700">
-                    Date <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    name="date"
-                    type="date"
-                    required
-                    defaultValue={
-                      editing
-                        ? toLocalDateStr(editing.scheduledAt)
-                        : prefillDate || todayStr
-                    }
-                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-gray-700">
-                    Time <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    name="time"
-                    type="time"
-                    required
-                    defaultValue={
-                      editing ? toLocalTimeStr(editing.scheduledAt) : "10:00"
-                    }
-                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-gray-700">
-                    With (B2B / B2C)
-                  </label>
-                  <select
-                    name="target"
-                    defaultValue={
-                      editing?.entityType && editing?.entityId
-                        ? `${editing.entityType}:${editing.entityId}`
-                        : ""
-                    }
-                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none cursor-pointer"
+                    <Video className="h-3.5 w-3.5" />
+                    Google Meet
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModalType("onsite_meeting")}
+                    className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
+                      modalType === "onsite_meeting"
+                        ? "bg-white text-[#4500A0] shadow-xs"
+                        : "text-gray-600 hover:text-gray-900"
+                    }`}
                   >
-                    <option value="">General (not linked)</option>
-                    {targets.map((t) => (
-                      <option key={t.value} value={t.value}>
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
+                    <MapPin className="h-3.5 w-3.5" />
+                    In-person
+                  </button>
                 </div>
 
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-gray-700">
-                    Contact person
-                  </label>
-                  <input
-                    name="contactName"
-                    defaultValue={editing?.contactName ?? ""}
-                    placeholder="e.g. Mr. Mohan"
-                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none"
-                  />
+                {/* Date, Start Time, Duration */}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-600">
+                      Date
+                    </label>
+                    <input
+                      name="date"
+                      type="date"
+                      required
+                      value={modalDate || prefillDate || todayStr}
+                      onChange={(e) => setModalDate(e.target.value)}
+                      className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-600">
+                      Start time (IST)
+                    </label>
+                    <input
+                      name="time"
+                      type="time"
+                      required
+                      value={modalTime}
+                      onChange={(e) => setModalTime(e.target.value)}
+                      className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 text-xs font-medium text-gray-500">
+                    Duration:
+                  </span>
+                  {[15, 30, 45, 60].map((mins) => (
+                    <button
+                      key={mins}
+                      type="button"
+                      onClick={() => setModalDuration(mins)}
+                      className={`rounded-full border px-3 py-1 text-xs font-medium transition cursor-pointer ${
+                        modalDuration === mins
+                          ? "border-[#4500A0] bg-[#F3ECFF] text-[#4500A0]"
+                          : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+                      }`}
+                    >
+                      {mins} min
+                    </button>
+                  ))}
                 </div>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-[1.5fr_1fr]">
+              {/* Section 2: People (auto-fills from B2B/B2C) */}
+              <div className="space-y-3 border-t border-gray-100 pt-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+                  People
+                </p>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-600">
+                      Link B2B / B2C lead
+                    </label>
+                    <select
+                      name="target"
+                      value={modalTarget}
+                      onChange={(e) => handleTargetChange(e.target.value)}
+                      className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none cursor-pointer"
+                    >
+                      <option value="">General (not linked)</option>
+                      {targets.map((t) => (
+                        <option key={t.value} value={t.value}>
+                          {t.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-600">
+                      Contact person
+                    </label>
+                    <input
+                      name="contactName"
+                      value={modalContact}
+                      onChange={(e) => setModalContact(e.target.value)}
+                      placeholder="Auto-filled from lead"
+                      className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                </div>
+
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-gray-700">
-                    Attendee email (for invite)
+                  <label className="mb-1 block text-xs font-medium text-gray-600">
+                    Attendee email(s) for invite
                   </label>
                   <input
                     name="attendeeEmail"
-                    type="email"
-                    defaultValue={editing?.attendeeEmail ?? ""}
-                    placeholder="name@company.com (optional)"
+                    value={modalAttendeeEmail}
+                    onChange={(e) => setModalAttendeeEmail(e.target.value)}
+                    placeholder="name@company.com, cc@company.com"
                     className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none"
                   />
+                  <p className="mt-1 text-[11px] text-gray-400">
+                    Separate multiple emails with commas to send invites to everyone.
+                  </p>
                 </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-gray-700">
-                    Status
-                  </label>
+              </div>
+
+              {/* Section 3: Location / Google Calendar & Notes */}
+              <div className="space-y-3 border-t border-gray-100 pt-4">
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+                    {modalType === "online_meeting" ? "Google Meet & Calendar" : "Location & Status"}
+                  </p>
                   <select
                     name="status"
                     defaultValue={editing?.status ?? "upcoming"}
-                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none cursor-pointer"
+                    className="rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 focus:border-[#4500A0] focus:outline-none cursor-pointer"
                   >
                     {MEETING_STATUSES.map((s) => (
                       <option key={s} value={s}>
@@ -850,60 +981,74 @@ export function MeetingsView({
                     ))}
                   </select>
                 </div>
-              </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-medium text-gray-700">
-                  Meeting link or location
-                </label>
-                <input
-                  name="locationOrLink"
-                  defaultValue={editing?.locationOrLink ?? ""}
-                  placeholder={
-                    calendarConnected
-                      ? "Leave blank to auto-create a Google Meet link"
-                      : "https://meet.google.com/... or Campus address"
-                  }
-                  className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none"
-                />
-              </div>
+                {calendarConnected ? (
+                  <label className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-emerald-900 cursor-pointer">
+                    <span className="flex items-center gap-2 font-medium">
+                      <input
+                        type="checkbox"
+                        name="syncCalendar"
+                        checked={modalSyncCalendar}
+                        onChange={(e) => setModalSyncCalendar(e.target.checked)}
+                        className="h-4 w-4 rounded accent-[#4500A0]"
+                      />
+                      {editing?.googleEventId
+                        ? "Synced with Google Calendar (updates sent)"
+                        : modalType === "online_meeting"
+                          ? "Auto-create Google Calendar event & Meet link"
+                          : "Add event to Google Calendar"}
+                    </span>
+                  </label>
+                ) : (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-[11px] text-amber-800">
+                    Google Calendar isn&apos;t connected yet. Sign out and sign in with Google once to enable auto Meet links.
+                  </div>
+                )}
 
-              {calendarConnected ? (
-                <label className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-800 cursor-pointer">
+                {modalType === "online_meeting" &&
+                calendarConnected &&
+                modalSyncCalendar &&
+                !modalShowCustomLink ? (
+                  <div className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-500">
+                    <span>Google Meet link will be generated automatically on save.</span>
+                    <button
+                      type="button"
+                      onClick={() => setModalShowCustomLink(true)}
+                      className="shrink-0 font-medium text-[#4500A0] hover:underline cursor-pointer"
+                    >
+                      Paste custom link
+                    </button>
+                    <input type="hidden" name="locationOrLink" value={modalLocation} />
+                  </div>
+                ) : (
                   <input
-                    type="checkbox"
-                    name="syncCalendar"
-                    defaultChecked={!editing || Boolean(editing.googleEventId)}
-                    className="h-3.5 w-3.5 rounded accent-[#4500A0]"
+                    name="locationOrLink"
+                    value={modalLocation}
+                    onChange={(e) => setModalLocation(e.target.value)}
+                    placeholder={
+                      modalType === "online_meeting"
+                        ? "https://meet.google.com/..."
+                        : "Campus address / room name"
+                    }
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none"
                   />
-                  <span>
-                    {editing?.googleEventId
-                      ? "Synced with Google Calendar (updates sent automatically)"
-                      : "Add to Google Calendar & auto-create Google Meet link"}
-                  </span>
-                </label>
-              ) : (
-                <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-800">
-                  Google Calendar isn&apos;t connected yet. Sign out and sign in
-                  with Google once to auto-create Calendar events &amp; Google
-                  Meet links.
-                </div>
-              )}
+                )}
 
-              <div>
-                <label className="mb-1 block text-xs font-medium text-gray-700">
-                  Agenda / Notes
-                </label>
-                <textarea
-                  name="notes"
-                  rows={4}
-                  defaultValue={editing?.notes ?? ""}
-                  placeholder="Key points to cover, preparation notes, or meeting summary..."
-                  className="w-full min-h-[100px] resize-y rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm leading-relaxed focus:border-[#4500A0] focus:bg-white focus:outline-none"
-                />
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-600">
+                    Agenda / Notes
+                  </label>
+                  <textarea
+                    name="notes"
+                    rows={3}
+                    defaultValue={editing?.notes ?? ""}
+                    placeholder="Key points to cover or prep notes (also added to the Calendar invite)..."
+                    className="w-full resize-y rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm leading-relaxed focus:border-[#4500A0] focus:bg-white focus:outline-none"
+                  />
+                </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-4">
                 <button
                   type="button"
                   onClick={() => {

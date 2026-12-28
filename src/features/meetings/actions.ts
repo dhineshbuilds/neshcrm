@@ -49,6 +49,7 @@ export async function createMeeting(formData: FormData) {
   const type = typeRaw === "onsite_meeting" ? "onsite_meeting" : "online_meeting";
   const dateStr = String(formData.get("date") || "");
   const timeStr = String(formData.get("time") || "10:00");
+  const durationMinutes = Number(formData.get("durationMinutes")) || 30;
   const scheduledAt = parseDateTime(dateStr, timeStr);
   let locationOrLink =
     String(formData.get("locationOrLink") || "").trim() || null;
@@ -72,6 +73,7 @@ export async function createMeeting(formData: FormData) {
       title,
       description: notes,
       scheduledAt,
+      durationMinutes,
       isOnline: type === "online_meeting",
       location: locationOrLink,
       attendeeEmail,
@@ -115,6 +117,7 @@ export async function updateMeeting(formData: FormData) {
   const type = typeRaw === "onsite_meeting" ? "onsite_meeting" : "online_meeting";
   const dateStr = String(formData.get("date") || "");
   const timeStr = String(formData.get("time") || "10:00");
+  const durationMinutes = Number(formData.get("durationMinutes")) || 30;
   const scheduledAt = parseDateTime(dateStr, timeStr);
   let locationOrLink =
     String(formData.get("locationOrLink") || "").trim() || null;
@@ -143,6 +146,7 @@ export async function updateMeeting(formData: FormData) {
       title,
       description: notes,
       scheduledAt,
+      durationMinutes,
       isOnline: type === "online_meeting",
       location: locationOrLink,
       attendeeEmail,
@@ -152,6 +156,7 @@ export async function updateMeeting(formData: FormData) {
       title,
       description: notes,
       scheduledAt,
+      durationMinutes,
       isOnline: type === "online_meeting",
       location: locationOrLink,
       attendeeEmail,

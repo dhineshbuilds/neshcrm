@@ -47,12 +47,21 @@ export async function getWorkspaceMeetings(
       )
       .orderBy(desc(activities.activityDate), desc(activities.createdAt)),
     db
-      .select({ id: b2bLeads.id, name: b2bLeads.organization })
+      .select({
+        id: b2bLeads.id,
+        name: b2bLeads.organization,
+        contactName: b2bLeads.decisionMaker,
+        email: b2bLeads.email,
+      })
       .from(b2bLeads)
       .where(eq(b2bLeads.workspaceId, workspaceId))
       .orderBy(asc(b2bLeads.organization)),
     db
-      .select({ id: b2cLeads.id, name: b2cLeads.fullName })
+      .select({
+        id: b2cLeads.id,
+        name: b2cLeads.fullName,
+        email: b2cLeads.email,
+      })
       .from(b2cLeads)
       .where(eq(b2cLeads.workspaceId, workspaceId))
       .orderBy(asc(b2cLeads.fullName)),
@@ -124,14 +133,20 @@ export async function getWorkspaceMeetings(
     ...b2bRows.map((r) => ({
       value: `b2b:${r.id}`,
       label: `B2B · ${r.name}`,
+      name: r.name,
       entityType: "b2b" as const,
       entityId: r.id,
+      contactName: r.contactName,
+      email: r.email,
     })),
     ...b2cRows.map((r) => ({
       value: `b2c:${r.id}`,
       label: `B2C · ${r.name}`,
+      name: r.name,
       entityType: "b2c" as const,
       entityId: r.id,
+      contactName: r.name,
+      email: r.email,
     })),
   ];
 

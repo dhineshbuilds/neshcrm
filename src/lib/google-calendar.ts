@@ -121,6 +121,14 @@ export async function isGoogleCalendarConnected(
   );
 }
 
+function parseAttendeeEmails(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  return raw
+    .split(/[,;\s]+/)
+    .map((e) => e.trim())
+    .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+}
+
 function buildEventPayload(input: CalendarEventInput, includeConference: boolean) {
   const durationMs = (input.durationMinutes ?? 30) * 60 * 1000;
   const end = new Date(input.scheduledAt.getTime() + durationMs);
@@ -142,8 +150,9 @@ function buildEventPayload(input: CalendarEventInput, includeConference: boolean
     payload.location = input.location;
   }
 
-  if (input.attendeeEmail && input.attendeeEmail.includes("@")) {
-    payload.attendees = [{ email: input.attendeeEmail.trim() }];
+  const emails = parseAttendeeEmails(input.attendeeEmail);
+  if (emails.length > 0) {
+    payload.attendees = emails.map((email) => ({ email }));
   }
 
   if (includeConference && input.isOnline) {
@@ -167,7 +176,7 @@ export async function createGoogleCalendarEvent(
 
   const params = new URLSearchParams();
   if (input.isOnline) params.set("conferenceDataVersion", "1");
-  if (input.attendeeEmail && input.attendeeEmail.includes("@")) {
+  if (parseAttendeeEmails(input.attendeeEmail).length > 0) {
     params.set("sendUpdates", "all");
   }
 
@@ -218,7 +227,7 @@ export async function updateGoogleCalendarEvent(
   if (!token) return false;
 
   const params = new URLSearchParams();
-  if (input.attendeeEmail && input.attendeeEmail.includes("@")) {
+  if (parseAttendeeEmails(input.attendeeEmail).length > 0) {
     params.set("sendUpdates", "all");
   }
 
