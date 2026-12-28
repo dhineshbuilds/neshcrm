@@ -34,6 +34,7 @@ export function B2BTable({
 }) {
   const [search, setSearch] = useState("");
   const [segment, setSegment] = useState("All");
+  const [statusFilter, setStatusFilter] = useState("All");
   const [localStatus, setLocalStatus] = useState<Record<number, string>>({});
   const [showAdd, setShowAdd] = useState(false);
   const [editingRow, setEditingRow] = useState<B2BRow | null>(null);
@@ -59,6 +60,7 @@ export function B2BTable({
     return rows.filter((r) => {
       const currentStatus = localStatus[r.id] ?? r.status;
       if (segment !== "All" && r.segment !== segment) return false;
+      if (statusFilter !== "All" && currentStatus !== statusFilter) return false;
       if (q) {
         const hay = [
           r.organization,
@@ -76,7 +78,7 @@ export function B2BTable({
       }
       return true;
     });
-  }, [rows, search, segment, localStatus]);
+  }, [rows, search, segment, statusFilter, localStatus]);
 
   return (
     <div className="space-y-4">
@@ -100,6 +102,19 @@ export function B2BTable({
           {segments.map((s) => (
             <option key={s} value={s}>
               {s === "All" ? "All segments" : s}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 focus:border-[#4500A0] focus:outline-none"
+        >
+          <option value="All">All statuses</option>
+          {B2B_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {s}
             </option>
           ))}
         </select>
