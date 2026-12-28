@@ -6,6 +6,11 @@ import { db } from "@/db";
 import { requireUserId } from "@/lib/auth";
 import { EDIT_ROLES, requireWorkspaceRole } from "@/lib/workspace-access";
 import { meetings } from "@/db/schema";
+import {
+  createGoogleCalendarEvent,
+  updateGoogleCalendarEvent,
+  deleteGoogleCalendarEvent,
+} from "@/lib/google-calendar";
 
 function getDatabase() {
   if (!db) {
@@ -17,7 +22,8 @@ function getDatabase() {
 function parseDateTime(dateStr: string, timeStr: string): Date {
   const safeDate = dateStr.trim() || new Date().toISOString().slice(0, 10);
   const safeTime = timeStr.trim() || "10:00";
-  const parsed = new Date(`${safeDate}T${safeTime}:00`);
+  // Treat user-entered date/time as IST (+05:30) so server UTC never shifts it
+  const parsed = new Date(`${safeDate}T${safeTime}:00+05:30`);
   return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
 }
 
@@ -39,14 +45,19 @@ export async function createMeeting(formData: FormData) {
 
   const workspaceId = Number(formData.get("workspaceId"));
   const title = String(formData.get("title") || "").trim();
-  const type = String(formData.get("type") || "online_meeting").trim();
+  const typeRaw = String(formData.get("type") || "online_meeting").trim();
+  const type = typeRaw === "onsite_meeting" ? "onsite_meeting" : "online_meeting";
   const dateStr = String(formData.get("date") || "");
   const timeStr = String(formData.get("time") || "10:00");
-  const locationOrLink =
+  const scheduledAt = parseDateTime(dateStr, timeStr);
+  let locationOrLink =
     String(formData.get("locationOrLink") || "").trim() || null;
+  const attendeeEmail =
+    String(formData.get("attendeeEmail") || "").trim() || null;
   const contactName = String(formData.get("contactName") || "").trim() || null;
   const status = String(formData.get("status") || "upcoming").trim();
   const notes = String(formData.get("notes") || "").trim() || null;
+  const syncCalendar = formData.get("syncCalendar") === "on";
   const { entityType, entityId } = parseTarget(
     String(formData.get("target") || "")
   );
@@ -55,13 +66,33 @@ export async function createMeeting(formData: FormData) {
 
   await requireWorkspaceRole(userId, workspaceId, EDIT_ROLES);
 
+  let googleEventId: string | null = null;
+  if (syncCalendar) {
+    const calResult = await createGoogleCalendarEvent(userId, {
+      title,
+      description: notes,
+      scheduledAt,
+      isOnline: type === "online_meeting",
+      location: locationOrLink,
+      attendeeEmail,
+    });
+    if (calResult) {
+      googleEventId = calResult.eventId;
+      if (type === "online_meeting" && !locationOrLink && calResult.meetLink) {
+        locationOrLink = calResult.meetLink;
+      }
+    }
+  }
+
   await database.insert(meetings).values({
     userId,
     workspaceId,
     title,
-    type: type === "onsite_meeting" ? "onsite_meeting" : "online_meeting",
-    scheduledAt: parseDateTime(dateStr, timeStr),
+    type,
+    scheduledAt,
     locationOrLink,
+    attendeeEmail,
+    googleEventId,
     entityType,
     entityId,
     contactName,
@@ -80,11 +111,15 @@ export async function updateMeeting(formData: FormData) {
   const workspaceId = Number(formData.get("workspaceId"));
   const id = Number(formData.get("id"));
   const title = String(formData.get("title") || "").trim();
-  const type = String(formData.get("type") || "online_meeting").trim();
+  const typeRaw = String(formData.get("type") || "online_meeting").trim();
+  const type = typeRaw === "onsite_meeting" ? "onsite_meeting" : "online_meeting";
   const dateStr = String(formData.get("date") || "");
   const timeStr = String(formData.get("time") || "10:00");
-  const locationOrLink =
+  const scheduledAt = parseDateTime(dateStr, timeStr);
+  let locationOrLink =
     String(formData.get("locationOrLink") || "").trim() || null;
+  const attendeeEmail =
+    String(formData.get("attendeeEmail") || "").trim() || null;
   const contactName = String(formData.get("contactName") || "").trim() || null;
   const status = String(formData.get("status") || "upcoming").trim();
   const notes = String(formData.get("notes") || "").trim() || null;
@@ -96,13 +131,48 @@ export async function updateMeeting(formData: FormData) {
 
   await requireWorkspaceRole(userId, workspaceId, EDIT_ROLES);
 
+  const [existing] = await database
+    .select({ googleEventId: meetings.googleEventId })
+    .from(meetings)
+    .where(and(eq(meetings.id, id), eq(meetings.workspaceId, workspaceId)))
+    .limit(1);
+
+  let googleEventId = existing?.googleEventId ?? null;
+  if (googleEventId) {
+    await updateGoogleCalendarEvent(userId, googleEventId, {
+      title,
+      description: notes,
+      scheduledAt,
+      isOnline: type === "online_meeting",
+      location: locationOrLink,
+      attendeeEmail,
+    });
+  } else if (formData.get("syncCalendar") === "on") {
+    const calResult = await createGoogleCalendarEvent(userId, {
+      title,
+      description: notes,
+      scheduledAt,
+      isOnline: type === "online_meeting",
+      location: locationOrLink,
+      attendeeEmail,
+    });
+    if (calResult) {
+      googleEventId = calResult.eventId;
+      if (type === "online_meeting" && !locationOrLink && calResult.meetLink) {
+        locationOrLink = calResult.meetLink;
+      }
+    }
+  }
+
   await database
     .update(meetings)
     .set({
       title,
-      type: type === "onsite_meeting" ? "onsite_meeting" : "online_meeting",
-      scheduledAt: parseDateTime(dateStr, timeStr),
+      type,
+      scheduledAt,
       locationOrLink,
+      attendeeEmail,
+      googleEventId,
       entityType,
       entityId,
       contactName,
@@ -140,6 +210,16 @@ export async function deleteMeeting(workspaceId: number, id: number) {
   const database = getDatabase();
 
   await requireWorkspaceRole(userId, workspaceId, EDIT_ROLES);
+
+  const [existing] = await database
+    .select({ googleEventId: meetings.googleEventId })
+    .from(meetings)
+    .where(and(eq(meetings.id, id), eq(meetings.workspaceId, workspaceId)))
+    .limit(1);
+
+  if (existing?.googleEventId) {
+    await deleteGoogleCalendarEvent(userId, existing.googleEventId);
+  }
 
   await database
     .delete(meetings)

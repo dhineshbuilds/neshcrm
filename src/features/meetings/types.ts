@@ -6,6 +6,8 @@ export interface MeetingItem {
   type: "online_meeting" | "onsite_meeting";
   scheduledAt: string; // ISO
   locationOrLink: string | null;
+  attendeeEmail: string | null;
+  googleEventId: string | null;
   entityType: "b2b" | "b2c" | null;
   entityId: number | null;
   entityName: string | null;

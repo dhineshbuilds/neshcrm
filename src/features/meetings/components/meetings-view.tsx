@@ -88,10 +88,12 @@ export function MeetingsView({
   workspaceId,
   items,
   targets,
+  calendarConnected,
 }: {
   workspaceId: number;
   items: MeetingItem[];
   targets: MeetingTargetOption[];
+  calendarConnected: boolean;
 }) {
   const [view, setView] = useState<"table" | "calendar">("table");
   const [statusTab, setStatusTab] = useState<
@@ -822,12 +824,13 @@ export function MeetingsView({
               <div className="grid gap-3 sm:grid-cols-[1.5fr_1fr]">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-gray-700">
-                    Meeting link or location
+                    Attendee email (for invite)
                   </label>
                   <input
-                    name="locationOrLink"
-                    defaultValue={editing?.locationOrLink ?? ""}
-                    placeholder="https://meet.google.com/... or Campus address"
+                    name="attendeeEmail"
+                    type="email"
+                    defaultValue={editing?.attendeeEmail ?? ""}
+                    placeholder="name@company.com (optional)"
                     className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none"
                   />
                 </div>
@@ -848,6 +851,44 @@ export function MeetingsView({
                   </select>
                 </div>
               </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-gray-700">
+                  Meeting link or location
+                </label>
+                <input
+                  name="locationOrLink"
+                  defaultValue={editing?.locationOrLink ?? ""}
+                  placeholder={
+                    calendarConnected
+                      ? "Leave blank to auto-create a Google Meet link"
+                      : "https://meet.google.com/... or Campus address"
+                  }
+                  className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm focus:border-[#4500A0] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              {calendarConnected ? (
+                <label className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-800 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    name="syncCalendar"
+                    defaultChecked={!editing || Boolean(editing.googleEventId)}
+                    className="h-3.5 w-3.5 rounded accent-[#4500A0]"
+                  />
+                  <span>
+                    {editing?.googleEventId
+                      ? "Synced with Google Calendar (updates sent automatically)"
+                      : "Add to Google Calendar & auto-create Google Meet link"}
+                  </span>
+                </label>
+              ) : (
+                <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-800">
+                  Google Calendar isn&apos;t connected yet. Sign out and sign in
+                  with Google once to auto-create Calendar events &amp; Google
+                  Meet links.
+                </div>
+              )}
 
               <div>
                 <label className="mb-1 block text-xs font-medium text-gray-700">

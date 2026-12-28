@@ -20,13 +20,17 @@ export default async function WorkspaceMeetingsPage({
     notFound();
   }
 
-  const { items, targets } = await getWorkspaceMeetings(userId, workspaceId);
+  const { items, targets, calendarConnected } = await getWorkspaceMeetings(
+    userId,
+    workspaceId
+  );
 
   return (
     <MeetingsView
       workspaceId={workspaceId}
       items={items}
       targets={targets}
+      calendarConnected={calendarConnected}
     />
   );
 }

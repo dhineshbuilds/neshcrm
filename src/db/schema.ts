@@ -269,6 +269,8 @@ export const meetings = pgTable(
     type: text("type").default("online_meeting").notNull(), // "online_meeting" | "onsite_meeting"
     scheduledAt: timestamp("scheduled_at", { mode: "date" }).notNull(),
     locationOrLink: text("location_or_link"),
+    attendeeEmail: text("attendee_email"),
+    googleEventId: text("google_event_id"),
     entityType: text("entity_type"), // "b2b" | "b2c" | null
     entityId: integer("entity_id"),
     contactName: text("contact_name"),
