@@ -55,12 +55,11 @@ export function B2BTable({
     });
   };
 
-  const filtered = useMemo(() => {
+  const baseFiltered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return rows.filter((r) => {
       const currentStatus = localStatus[r.id] ?? r.status;
       if (segment !== "All" && r.segment !== segment) return false;
-      if (statusFilter !== "All" && currentStatus !== statusFilter) return false;
       if (q) {
         const hay = [
           r.organization,
@@ -78,59 +77,100 @@ export function B2BTable({
       }
       return true;
     });
-  }, [rows, search, segment, statusFilter, localStatus]);
+  }, [rows, search, segment, localStatus]);
+
+  const statusCounts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const r of baseFiltered) {
+      const s = localStatus[r.id] ?? r.status;
+      map[s] = (map[s] ?? 0) + 1;
+    }
+    return map;
+  }, [baseFiltered, localStatus]);
+
+  const filtered = useMemo(() => {
+    if (statusFilter === "All") return baseFiltered;
+    return baseFiltered.filter(
+      (r) => (localStatus[r.id] ?? r.status) === statusFilter
+    );
+  }, [baseFiltered, statusFilter, localStatus]);
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 sm:flex-row sm:flex-wrap sm:items-center">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search organization, email, contact, location, segment..."
-            className="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pr-3 pl-9 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#4500A0] focus:bg-white focus:outline-none"
-          />
+      <div className="rounded-2xl border border-gray-200 bg-white p-4 space-y-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search organization, email, contact, location, segment..."
+              className="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pr-3 pl-9 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#4500A0] focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <select
+            value={segment}
+            onChange={(e) => setSegment(e.target.value)}
+            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 focus:border-[#4500A0] focus:outline-none"
+          >
+            {segments.map((s) => (
+              <option key={s} value={s}>
+                {s === "All" ? "All segments" : s}
+              </option>
+            ))}
+          </select>
+
+          <span className="text-xs font-medium text-gray-500 tabular-nums">
+            {filtered.length} of {rows.length}
+          </span>
+
+          <button
+            type="button"
+            onClick={() => setShowAdd(true)}
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#4500A0] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#36007D] cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add organization
+          </button>
         </div>
 
-        <select
-          value={segment}
-          onChange={(e) => setSegment(e.target.value)}
-          className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 focus:border-[#4500A0] focus:outline-none"
-        >
-          {segments.map((s) => (
-            <option key={s} value={s}>
-              {s === "All" ? "All segments" : s}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 focus:border-[#4500A0] focus:outline-none"
-        >
-          <option value="All">All statuses</option>
-          {B2B_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-
-        <span className="text-xs font-medium text-gray-500 tabular-nums">
-          {filtered.length} of {rows.length}
-        </span>
-
-        <button
-          type="button"
-          onClick={() => setShowAdd(true)}
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#4500A0] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#36007D] cursor-pointer"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          Add organization
-        </button>
+        {/* Status Filter Pills */}
+        <div className="flex items-center gap-2 overflow-x-auto border-t border-gray-100 pt-3 pb-0.5">
+          {(["All", ...B2B_STATUSES] as const).map((s) => {
+            const active = statusFilter === s;
+            const count = s === "All" ? baseFiltered.length : (statusCounts[s] ?? 0);
+            const muted = !active && count === 0 && s !== "All";
+            return (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setStatusFilter(s)}
+                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+                  active
+                    ? "border-[#4500A0] bg-[#4500A0] text-white"
+                    : muted
+                      ? "border-gray-200/70 bg-gray-50/70 text-gray-400 hover:border-gray-300 hover:text-gray-600"
+                      : "border-gray-200 bg-white text-gray-700 hover:border-[#4500A0]/40 hover:bg-[#FAF8FF]"
+                }`}
+              >
+                <span>{s}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums ${
+                    active
+                      ? "bg-white/20 text-white"
+                      : muted
+                        ? "bg-gray-100 text-gray-400"
+                        : "bg-gray-100 text-gray-600"
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {(showAdd || editingRow) && (
