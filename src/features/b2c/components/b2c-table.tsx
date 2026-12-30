@@ -21,6 +21,7 @@ import {
   B2C_STATUSES,
 } from "@/config/constants";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { StatusFilterBar } from "@/components/ui/status-filter-bar";
 import {
   createB2CContact,
   updateB2CContact,
@@ -92,26 +93,47 @@ export function B2CTable({
     );
   }, [baseFiltered, statusFilter, localStatus]);
 
+  const hasActiveFilters =
+    statusFilter !== "All" ||
+    categoryFilter !== "All" ||
+    search.trim().length > 0;
+
+  const resetFilters = () => {
+    setSearch("");
+    setCategoryFilter("All");
+    setStatusFilter("All");
+  };
+
   return (
     <div className="space-y-4">
       {/* Filter Bar + Add Button */}
-      <div className="rounded-2xl border border-gray-200 bg-white p-4 space-y-3">
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-          <div className="relative flex-1 min-w-[200px]">
+      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xs">
+        <div className="flex flex-col gap-3 p-3.5 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="relative flex-1 min-w-[220px]">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, phone, email, location..."
-              className="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pr-3 pl-9 text-sm text-gray-900 placeholder:text-gray-400 focus:border-[#4500A0] focus:bg-white focus:outline-none"
+              className="w-full rounded-lg border border-gray-200 bg-gray-50/80 py-2 pr-8 pl-9 text-sm text-gray-900 placeholder:text-gray-400 transition focus:border-[#4500A0] focus:bg-white focus:outline-none"
             />
+            {search && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setSearch("")}
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-0.5 text-gray-400 hover:bg-gray-200/70 hover:text-gray-600 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
 
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 focus:border-[#4500A0] focus:outline-none"
+            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition hover:border-gray-300 focus:border-[#4500A0] focus:outline-none cursor-pointer"
           >
             <option value="All">All categories</option>
             {B2C_CATEGORIES.map((c) => (
@@ -121,55 +143,32 @@ export function B2CTable({
             ))}
           </select>
 
-          <span className="text-xs font-medium text-gray-500 tabular-nums">
-            {filtered.length} of {rows.length}
-          </span>
+          <div className="flex items-center justify-between gap-3 sm:ml-auto">
+            <span className="rounded-md bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600 tabular-nums">
+              {filtered.length} <span className="text-gray-400">/</span>{" "}
+              {rows.length}
+            </span>
 
-          <button
-            type="button"
-            onClick={() => setShowAdd(true)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#4500A0] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#36007D] cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add person
-          </button>
+            <button
+              type="button"
+              onClick={() => setShowAdd(true)}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#4500A0] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#36007D] cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add person
+            </button>
+          </div>
         </div>
 
-        {/* Status Filter Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto border-t border-gray-100 pt-3 pb-0.5">
-          {(["All", ...B2C_STATUSES] as const).map((s) => {
-            const active = statusFilter === s;
-            const count = s === "All" ? baseFiltered.length : (statusCounts[s] ?? 0);
-            const muted = !active && count === 0 && s !== "All";
-            return (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setStatusFilter(s)}
-                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
-                  active
-                    ? "border-[#4500A0] bg-[#4500A0] text-white"
-                    : muted
-                      ? "border-gray-200/70 bg-gray-50/70 text-gray-400 hover:border-gray-300 hover:text-gray-600"
-                      : "border-gray-200 bg-white text-gray-700 hover:border-[#4500A0]/40 hover:bg-[#FAF8FF]"
-                }`}
-              >
-                <span>{s}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums ${
-                    active
-                      ? "bg-white/20 text-white"
-                      : muted
-                        ? "bg-gray-100 text-gray-400"
-                        : "bg-gray-100 text-gray-600"
-                  }`}
-                >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <StatusFilterBar
+          statuses={B2C_STATUSES}
+          selected={statusFilter}
+          onSelect={setStatusFilter}
+          counts={statusCounts}
+          totalCount={baseFiltered.length}
+          hasActiveFilters={hasActiveFilters}
+          onResetFilters={resetFilters}
+        />
       </div>
 
       {/* Add / Edit Modal */}
