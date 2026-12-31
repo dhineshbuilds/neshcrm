@@ -56,55 +56,121 @@ html[data-theme-transition="active"]::view-transition-new(root) {
   z-index: 9999;
 }
 
-/* Dedicated 60fps View Transition layers for the toggle pill & sliding thumb */
+/* ── 3-Layer 60fps View Transition Physics for the Theme Switch ───────────── */
+/* Layer 1: Pill Track */
 ::view-transition-group(theme-pill) {
   z-index: 10001;
-  animation-duration: 480ms;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-duration: 500ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
+::view-transition-old(theme-pill),
+::view-transition-new(theme-pill) {
+  border-radius: 9999px;
+  overflow: hidden;
+  mix-blend-mode: normal;
+}
+
+/* Layer 2: Solid Gliding Circle (zero outer box-shadow overflow = zero size warp) */
 ::view-transition-group(theme-thumb) {
   z-index: 10002;
   animation-duration: 520ms;
-  animation-timing-function: cubic-bezier(0.34, 1.35, 0.64, 1);
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-@keyframes theme-icon-out {
+@keyframes theme-thumb-liquid {
+  0% {
+    transform: scale(1, 1);
+  }
+  40% {
+    transform: scale(1.14, 0.92);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+
+::view-transition-image-pair(theme-thumb) {
+  animation: theme-thumb-liquid 520ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes theme-fade-in {
   from {
-    opacity: 1;
-    transform: rotate(0deg) scale(1);
+    opacity: 0;
   }
   to {
-    opacity: 0;
-    transform: rotate(90deg) scale(0.65);
-  }
-}
-
-@keyframes theme-icon-in {
-  from {
-    opacity: 0;
-    transform: rotate(-90deg) scale(0.65);
-  }
-  to {
     opacity: 1;
-    transform: rotate(0deg) scale(1);
   }
 }
 
+/* Keep old circle at 100% opacity underneath while new circle fades in on top
+   so the thumb stays 100% solid throughout travel (never ghosted/transparent) */
 ::view-transition-old(theme-thumb) {
-  animation: theme-icon-out 360ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: none;
+  opacity: 1;
+  border-radius: 9999px;
+  mix-blend-mode: normal;
 }
 
 ::view-transition-new(theme-thumb) {
-  animation: theme-icon-in 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: theme-fade-in 380ms ease-out forwards;
+  border-radius: 9999px;
+  mix-blend-mode: normal;
+}
+
+/* Layer 3: Inner Sun ↔ Moon SVG Icon (rotates & scales cleanly inside thumb) */
+::view-transition-group(theme-thumb-icon) {
+  z-index: 10003;
+  animation-duration: 520ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes theme-svg-out {
+  0% {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+  70% {
+    opacity: 0;
+    transform: rotate(110deg) scale(0.45);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(110deg) scale(0.45);
+  }
+}
+
+@keyframes theme-svg-in {
+  0% {
+    opacity: 0;
+    transform: rotate(-110deg) scale(0.45);
+  }
+  25% {
+    opacity: 0;
+    transform: rotate(-90deg) scale(0.55);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+::view-transition-old(theme-thumb-icon) {
+  animation: theme-svg-out 380ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(theme-thumb-icon) {
+  animation: theme-svg-in 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  mix-blend-mode: normal;
 }
 
 /* Theme Toggle Pill & Sliding Thumb */
 .theme-toggle-pill {
-  background-color: #eef0f6;
-  border-color: #dfe3ee;
-  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
-  transition: border-color 180ms ease, background-color 180ms ease;
+  background-color: #eceff6;
+  border-color: #d8deeb;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.07);
+  transition: border-color 180ms ease, transform 120ms ease;
   outline: none !important;
 }
 
@@ -112,43 +178,49 @@ html[data-theme-transition="active"]::view-transition-new(root) {
   border-color: rgba(109, 40, 217, 0.45);
 }
 
+.theme-toggle-pill:active {
+  transform: scale(0.96);
+}
+
 html.dark .theme-toggle-pill {
-  background-color: #181c2a;
-  border-color: #2b324a;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+  background-color: #161a28;
+  border-color: #293048;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
 html.dark .theme-toggle-pill:hover {
-  border-color: rgba(167, 139, 250, 0.5);
+  border-color: rgba(167, 139, 250, 0.55);
 }
 
 .theme-track-sun {
-  color: #f59e0b;
-  opacity: 0.45;
+  color: #d97706;
+  opacity: 0.4;
 }
 
 .theme-track-moon {
   color: #64748b;
-  opacity: 0.65;
+  opacity: 0.7;
 }
 
 html.dark .theme-track-sun {
   color: #fbbf24;
-  opacity: 0.7;
+  opacity: 0.75;
 }
 
 html.dark .theme-track-moon {
   color: #a78bfa;
-  opacity: 0.45;
+  opacity: 0.35;
 }
 
+/* Note: zero outer box-shadow on .theme-toggle-thumb keeps light & dark raster
+   snapshots identical at 24x24px so View Transitions never warp thumb size */
 .theme-toggle-thumb {
   transform: translateX(0);
-  background: linear-gradient(145deg, #ffffff, #f8fafc);
-  color: #f59e0b;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(15, 23, 42, 0.04);
-  transition: transform 420ms cubic-bezier(0.34, 1.35, 0.64, 1),
-    background 260ms ease, box-shadow 260ms ease;
+  background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%);
+  color: #eab308;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 1px rgba(15, 23, 42, 0.12);
+  transition: transform 480ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .theme-icon-sun {
@@ -160,11 +232,11 @@ html.dark .theme-track-moon {
 }
 
 html.dark .theme-toggle-thumb {
-  transform: translateX(28px);
-  background: linear-gradient(145deg, #7c3aed, #5b21b6);
+  transform: translateX(30px);
+  background: linear-gradient(145deg, #8b5cf6 0%, #6d28d9 100%);
   color: #ffffff;
-  box-shadow: 0 2px 10px rgba(124, 58, 237, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.28);
 }
 
 html.dark .theme-icon-sun {

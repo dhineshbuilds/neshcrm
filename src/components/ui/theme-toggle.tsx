@@ -23,6 +23,7 @@ function persistThemePreference(isDark: boolean) {
 export function ThemeToggle() {
   const btnRef = useRef<HTMLButtonElement>(null);
   const thumbRef = useRef<HTMLSpanElement>(null);
+  const iconRef = useRef<HTMLSpanElement>(null);
   const busyRef = useRef(false);
 
   const handleToggle = async () => {
@@ -30,11 +31,12 @@ export function ThemeToggle() {
 
     const btn = btnRef.current;
     const thumb = thumbRef.current;
+    const icon = iconRef.current;
     const root = document.documentElement;
     const nextIsDark = !root.classList.contains("dark");
 
-    // Measure origin before starting transition (no forced reflow later)
-    const rect = (thumb ?? btn)?.getBoundingClientRect();
+    // Measure exact center of the toggle pill before starting transition
+    const rect = btn?.getBoundingClientRect();
     const x = rect ? rect.left + rect.width / 2 : window.innerWidth - 48;
     const y = rect ? rect.top + rect.height / 2 : 28;
     const endRadius = Math.hypot(
@@ -57,18 +59,16 @@ export function ThemeToggle() {
     }
 
     busyRef.current = true;
-
-    // Suppress CSS hover transitions before snapshotting so no mid-transition
-    // borders are captured, without touching universal `*` selectors.
     root.classList.add("theme-switching");
     root.dataset.themeTransition = "active";
 
+    // Promote 3 clean, zero-overflow layers:
+    // 1. Pill track  2. Solid gliding circle  3. Spinning Sun/Moon icon
     if (btn) btn.style.viewTransitionName = "theme-pill";
     if (thumb) thumb.style.viewTransitionName = "theme-thumb";
+    if (icon) icon.style.viewTransitionName = "theme-thumb-icon";
 
     try {
-      // Keep the synchronous snapshot callback minimal (one classList flip only —
-      // no colorScheme rebuild across hundreds of <select>s, no forced reflow).
       const transition = doc.startViewTransition(() => {
         root.classList.toggle("dark", nextIsDark);
       });
@@ -85,7 +85,7 @@ export function ThemeToggle() {
           ],
         },
         {
-          duration: 640,
+          duration: 680,
           easing: "cubic-bezier(0.22, 1, 0.36, 1)",
           pseudoElement: "::view-transition-new(root)",
         }
@@ -98,10 +98,9 @@ export function ThemeToggle() {
     } finally {
       if (btn) btn.style.viewTransitionName = "";
       if (thumb) thumb.style.viewTransitionName = "";
+      if (icon) icon.style.viewTransitionName = "";
       delete root.dataset.themeTransition;
       root.classList.remove("theme-switching");
-      // Defer native UA control colorScheme update until after the animation
-      // so hundreds of native <select> elements never block the click start.
       root.style.colorScheme = nextIsDark ? "dark" : "light";
       busyRef.current = false;
     }
@@ -114,25 +113,31 @@ export function ThemeToggle() {
       onClick={handleToggle}
       aria-label="Toggle dark theme"
       title="Switch theme"
-      className="theme-toggle-pill relative inline-flex h-8 w-[60px] shrink-0 items-center rounded-full border p-[3px] cursor-pointer select-none"
+      className="theme-toggle-pill relative inline-flex h-8 w-[62px] shrink-0 items-center rounded-full border p-[3px] cursor-pointer select-none"
     >
-      {/* Pixel-aligned 2-slot icon track */}
-      <span className="grid h-full w-full grid-cols-2 items-center">
+      {/* Pixel-centered background track icons */}
+      <span className="pointer-events-none grid h-full w-full grid-cols-2 items-center">
         <span className="flex h-6 w-6 items-center justify-center justify-self-start">
-          <Sun className="theme-track-sun h-3.5 w-3.5" />
+          <Sun className="theme-track-sun h-3.5 w-3.5" strokeWidth={2.2} />
         </span>
         <span className="flex h-6 w-6 items-center justify-center justify-self-end">
-          <Moon className="theme-track-moon h-3.5 w-3.5" />
+          <Moon className="theme-track-moon h-3.5 w-3.5" strokeWidth={2.2} />
         </span>
       </span>
 
-      {/* Animated sliding thumb */}
+      {/* Solid gliding circular thumb (never shrinks or turns transparent) */}
       <span
         ref={thumbRef}
         className="theme-toggle-thumb pointer-events-none absolute top-[3px] left-[3px] flex h-6 w-6 items-center justify-center rounded-full"
       >
-        <Sun className="theme-icon-sun h-3.5 w-3.5" />
-        <Moon className="theme-icon-moon h-3.5 w-3.5" />
+        {/* Separate inner icon layer that rotates & morphs inside the solid thumb */}
+        <span
+          ref={iconRef}
+          className="theme-thumb-icon flex h-4 w-4 items-center justify-center"
+        >
+          <Sun className="theme-icon-sun h-3.5 w-3.5" strokeWidth={2.4} />
+          <Moon className="theme-icon-moon h-3.5 w-3.5" strokeWidth={2.4} />
+        </span>
       </span>
     </button>
   );
