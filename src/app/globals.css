@@ -31,11 +31,13 @@ body {
 }
 
 /* ── Instant Zero-Glitch Full-Page Circular Reveal View Transition ────────── */
-html.theme-switching,
-html.theme-switching *,
-html.theme-switching *::before,
-html.theme-switching *::after {
-  transition-property: none !important;
+/* Target only elements with Tailwind transition utilities (avoids universal `*`
+   recalc across thousands of table cells and <option> nodes on click) */
+html.theme-switching .transition,
+html.theme-switching .transition-all,
+html.theme-switching .transition-colors,
+html.theme-switching .transition-opacity,
+html.theme-switching .transition-transform {
   transition-duration: 0s !important;
   transition-delay: 0s !important;
 }
@@ -179,9 +181,12 @@ html.dark {
 }
 
 @layer base {
-  html.dark *,
-  html.dark ::before,
-  html.dark ::after {
+  html.dark hr,
+  html.dark .border,
+  html.dark .border-t,
+  html.dark .border-b,
+  html.dark .border-l,
+  html.dark .border-r {
     border-color: #242a3d;
   }
 }

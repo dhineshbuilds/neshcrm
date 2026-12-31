@@ -12,10 +12,7 @@ type ViewTransitionDoc = Document & {
   };
 };
 
-function setDomTheme(isDark: boolean) {
-  const root = document.documentElement;
-  root.classList.toggle("dark", isDark);
-  root.style.colorScheme = isDark ? "dark" : "light";
+function persistThemePreference(isDark: boolean) {
   try {
     localStorage.setItem(STORAGE_KEY, isDark ? "dark" : "light");
   } catch {
@@ -36,13 +33,16 @@ export function ThemeToggle() {
     const root = document.documentElement;
     const nextIsDark = !root.classList.contains("dark");
 
-    // Blur mouse focus so no focus ring box stays stuck around the pill
-    btn?.blur();
-
-    // Always anchor the wave cleanly at the center of the active thumb/pill
+    // Measure origin before starting transition (no forced reflow later)
     const rect = (thumb ?? btn)?.getBoundingClientRect();
     const x = rect ? rect.left + rect.width / 2 : window.innerWidth - 48;
     const y = rect ? rect.top + rect.height / 2 : 28;
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
+    );
+
+    btn?.blur();
 
     const doc = document as ViewTransitionDoc;
     const prefersReducedMotion = window.matchMedia(
@@ -50,30 +50,30 @@ export function ThemeToggle() {
     ).matches;
 
     if (!doc.startViewTransition || prefersReducedMotion) {
-      setDomTheme(nextIsDark);
+      root.classList.toggle("dark", nextIsDark);
+      root.style.colorScheme = nextIsDark ? "dark" : "light";
+      persistThemePreference(nextIsDark);
       return;
     }
 
     busyRef.current = true;
+
+    // Suppress CSS hover transitions before snapshotting so no mid-transition
+    // borders are captured, without touching universal `*` selectors.
     root.classList.add("theme-switching");
     root.dataset.themeTransition = "active";
 
-    // Promote the clicked pill & sliding thumb into their own View Transition
-    // layers so the thumb glides & morphs live while the full-page wave expands.
     if (btn) btn.style.viewTransitionName = "theme-pill";
     if (thumb) thumb.style.viewTransitionName = "theme-thumb";
 
-    const endRadius = Math.hypot(
-      Math.max(x, window.innerWidth - x),
-      Math.max(y, window.innerHeight - y)
-    );
-
     try {
+      // Keep the synchronous snapshot callback minimal (one classList flip only —
+      // no colorScheme rebuild across hundreds of <select>s, no forced reflow).
       const transition = doc.startViewTransition(() => {
-        setDomTheme(nextIsDark);
-        // Synchronous flush so the new snapshot captures 100% final borders/colors
-        void root.offsetHeight;
+        root.classList.toggle("dark", nextIsDark);
       });
+
+      persistThemePreference(nextIsDark);
 
       await transition.ready;
 
@@ -85,20 +85,24 @@ export function ThemeToggle() {
           ],
         },
         {
-          duration: 760,
-          easing: "cubic-bezier(0.33, 1, 0.68, 1)",
+          duration: 640,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
           pseudoElement: "::view-transition-new(root)",
         }
       );
 
       await transition.finished;
     } catch {
-      setDomTheme(nextIsDark);
+      root.classList.toggle("dark", nextIsDark);
+      persistThemePreference(nextIsDark);
     } finally {
       if (btn) btn.style.viewTransitionName = "";
       if (thumb) thumb.style.viewTransitionName = "";
       delete root.dataset.themeTransition;
       root.classList.remove("theme-switching");
+      // Defer native UA control colorScheme update until after the animation
+      // so hundreds of native <select> elements never block the click start.
+      root.style.colorScheme = nextIsDark ? "dark" : "light";
       busyRef.current = false;
     }
   };
