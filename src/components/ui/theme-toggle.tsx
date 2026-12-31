@@ -25,41 +25,43 @@ function setDomTheme(isDark: boolean) {
 
 export function ThemeToggle() {
   const btnRef = useRef<HTMLButtonElement>(null);
+  const thumbRef = useRef<HTMLSpanElement>(null);
   const busyRef = useRef(false);
 
-  const handleToggle = async (e: React.MouseEvent<HTMLButtonElement>) => {
+  const handleToggle = async () => {
     if (busyRef.current) return;
 
+    const btn = btnRef.current;
+    const thumb = thumbRef.current;
     const root = document.documentElement;
     const nextIsDark = !root.classList.contains("dark");
 
-    const rect = btnRef.current?.getBoundingClientRect();
-    const x =
-      e.clientX || (rect ? rect.left + rect.width / 2 : window.innerWidth - 48);
-    const y = e.clientY || (rect ? rect.top + rect.height / 2 : 28);
+    // Blur mouse focus so no focus ring box stays stuck around the pill
+    btn?.blur();
+
+    // Always anchor the wave cleanly at the center of the active thumb/pill
+    const rect = (thumb ?? btn)?.getBoundingClientRect();
+    const x = rect ? rect.left + rect.width / 2 : window.innerWidth - 48;
+    const y = rect ? rect.top + rect.height / 2 : 28;
 
     const doc = document as ViewTransitionDoc;
     const prefersReducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches;
 
-    // Disable all element CSS transitions during the theme flip so Chrome
-    // never snapshots mid-transition stale white/dark borders, and style
-    // recalculation finishes in a single instant frame.
-    root.classList.add("theme-switching");
-
     if (!doc.startViewTransition || prefersReducedMotion) {
       setDomTheme(nextIsDark);
-      // Flush styles before re-enabling hover transitions
-      void root.offsetHeight;
-      requestAnimationFrame(() => {
-        root.classList.remove("theme-switching");
-      });
       return;
     }
 
     busyRef.current = true;
+    root.classList.add("theme-switching");
     root.dataset.themeTransition = "active";
+
+    // Promote the clicked pill & sliding thumb into their own View Transition
+    // layers so the thumb glides & morphs live while the full-page wave expands.
+    if (btn) btn.style.viewTransitionName = "theme-pill";
+    if (thumb) thumb.style.viewTransitionName = "theme-thumb";
 
     const endRadius = Math.hypot(
       Math.max(x, window.innerWidth - x),
@@ -69,8 +71,7 @@ export function ThemeToggle() {
     try {
       const transition = doc.startViewTransition(() => {
         setDomTheme(nextIsDark);
-        // Force synchronous style flush so ::view-transition-new(root)
-        // captures 100% final dark/light borders and backgrounds at t=0
+        // Synchronous flush so the new snapshot captures 100% final borders/colors
         void root.offsetHeight;
       });
 
@@ -84,8 +85,8 @@ export function ThemeToggle() {
           ],
         },
         {
-          duration: 340,
-          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          duration: 760,
+          easing: "cubic-bezier(0.33, 1, 0.68, 1)",
           pseudoElement: "::view-transition-new(root)",
         }
       );
@@ -94,6 +95,8 @@ export function ThemeToggle() {
     } catch {
       setDomTheme(nextIsDark);
     } finally {
+      if (btn) btn.style.viewTransitionName = "";
+      if (thumb) thumb.style.viewTransitionName = "";
       delete root.dataset.themeTransition;
       root.classList.remove("theme-switching");
       busyRef.current = false;
@@ -106,17 +109,24 @@ export function ThemeToggle() {
       type="button"
       onClick={handleToggle}
       aria-label="Toggle dark theme"
-      title="Toggle theme"
-      className="theme-toggle-pill group relative inline-flex h-8 w-[60px] shrink-0 items-center rounded-full border border-gray-200 bg-gray-100 p-1 hover:border-[#4500A0]/45 focus:outline-none cursor-pointer"
+      title="Switch theme"
+      className="theme-toggle-pill relative inline-flex h-8 w-[60px] shrink-0 items-center rounded-full border p-[3px] cursor-pointer select-none"
     >
-      {/* Background track icons */}
-      <span className="flex w-full items-center justify-between px-1">
-        <Sun className="h-3.5 w-3.5 text-amber-500/80" />
-        <Moon className="h-3.5 w-3.5 text-indigo-400/80" />
+      {/* Pixel-aligned 2-slot icon track */}
+      <span className="grid h-full w-full grid-cols-2 items-center">
+        <span className="flex h-6 w-6 items-center justify-center justify-self-start">
+          <Sun className="theme-track-sun h-3.5 w-3.5" />
+        </span>
+        <span className="flex h-6 w-6 items-center justify-center justify-self-end">
+          <Moon className="theme-track-moon h-3.5 w-3.5" />
+        </span>
       </span>
 
-      {/* Pure CSS-driven thumb (0ms response, zero hydration flicker) */}
-      <span className="theme-toggle-thumb pointer-events-none absolute top-1 left-1 flex h-6 w-6 items-center justify-center rounded-full shadow-sm">
+      {/* Animated sliding thumb */}
+      <span
+        ref={thumbRef}
+        className="theme-toggle-thumb pointer-events-none absolute top-[3px] left-[3px] flex h-6 w-6 items-center justify-center rounded-full"
+      >
         <Sun className="theme-icon-sun h-3.5 w-3.5" />
         <Moon className="theme-icon-moon h-3.5 w-3.5" />
       </span>
