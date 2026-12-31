@@ -50,6 +50,33 @@ html.dark {
   color-scheme: dark;
 }
 
+@layer base {
+  html.dark *,
+  html.dark ::before,
+  html.dark ::after {
+    border-color: #242a3d;
+  }
+}
+
+/* Replace harsh browser default white focus box in dark mode */
+html.dark a:focus,
+html.dark button:focus,
+html.dark [tabindex]:focus {
+  outline: none;
+}
+
+html.dark a:focus-visible,
+html.dark button:focus-visible {
+  outline: 2px solid rgba(139, 92, 246, 0.55);
+  outline-offset: 2px;
+}
+
+html.dark input:focus-visible,
+html.dark select:focus-visible,
+html.dark textarea:focus-visible {
+  outline: none;
+}
+
 /* Canvas & elevated surfaces */
 html.dark body,
 html.dark .bg-\[\#F8F9FC\] {
@@ -103,7 +130,7 @@ html.dark .bg-gray-900\/40 {
   background-color: rgba(2, 4, 10, 0.72) !important;
 }
 
-/* Borders & table dividers */
+/* Borders, rings & table dividers (Tailwind v4 uses > :not(:last-child)) */
 html.dark .border-gray-100 {
   border-color: #1c2130 !important;
 }
@@ -115,16 +142,38 @@ html.dark .border-gray-200\/70 {
   border-color: #242a3d !important;
 }
 
-html.dark .border-gray-300 {
+html.dark .border-gray-300,
+html.dark .hover\:border-gray-300:hover {
   border-color: #323a52 !important;
 }
 
+html.dark .divide-gray-100 > *,
+html.dark .divide-gray-100 > :not(:last-child),
 html.dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]) {
   border-color: #1c2130 !important;
 }
 
+html.dark .divide-gray-200 > *,
+html.dark .divide-gray-200 > :not(:last-child),
 html.dark .divide-gray-200 > :not([hidden]) ~ :not([hidden]) {
   border-color: #242a3d !important;
+}
+
+html.dark .ring-gray-200 {
+  --tw-ring-color: #2a3147 !important;
+}
+
+html.dark .ring-indigo-200 {
+  --tw-ring-color: rgba(99, 102, 241, 0.35) !important;
+}
+
+html.dark .ring-emerald-200 {
+  --tw-ring-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+html.dark .ring-\[\#4500A0\]\/20,
+html.dark .ring-\[\#4500A0\]\/25 {
+  --tw-ring-color: rgba(167, 139, 250, 0.35) !important;
 }
 
 /* Typography scale */
@@ -308,9 +357,11 @@ html.dark .text-red-600 {
   color: #fda4af !important;
 }
 html.dark .border-rose-200,
+html.dark .border-rose-300,
 html.dark .border-red-200,
-html.dark .border-red-200\/70 {
-  border-color: rgba(244, 63, 94, 0.32) !important;
+html.dark .border-red-200\/70,
+html.dark .hover\:border-red-300:hover {
+  border-color: rgba(244, 63, 94, 0.35) !important;
 }
 
 /* Form inputs, native select menus & focus states */
