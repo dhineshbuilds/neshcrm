@@ -21,6 +21,7 @@ import {
   Grid2x2,
 } from "lucide-react";
 import { NeshLogo } from "@/components/brand/nesh-logo";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import type { SidebarCounts } from "@/lib/counts";
 import type { WorkspaceSummary } from "@/features/workspaces/types";
 
@@ -285,7 +286,9 @@ export function AppShell({
             </h1>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <ThemeToggle />
+
             <div className="flex items-center gap-2">
               {user.image ? (
                 <Image

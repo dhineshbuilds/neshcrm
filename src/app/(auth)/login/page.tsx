@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { auth, signIn } from "@/lib/auth";
 import { GoogleSignInButton } from "@/features/auth/components/google-sign-in-button";
 import { NeshIcon } from "@/components/brand/nesh-logo";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 const ERROR_MESSAGES: Record<string, string> = {
   AccessDenied: "Your account is not authorized to access this CRM.",
@@ -120,6 +121,9 @@ export default async function LoginPage({
       </section>
 
       <section className="relative flex flex-col items-center justify-center px-6 py-12 sm:px-12">
+        <div className="absolute top-4 right-4 z-20 sm:top-6 sm:right-6">
+          <ThemeToggle />
+        </div>
         <div
           aria-hidden="true"
           className="pointer-events-none absolute top-0 right-0 h-72 w-72 rounded-full bg-[#7C3AED]/10 blur-3xl"

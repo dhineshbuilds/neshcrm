@@ -14,6 +14,7 @@ import {
   FolderKanban,
 } from "lucide-react";
 import { NeshLogo } from "@/components/brand/nesh-logo";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { SubmitButton } from "@/components/ui/submit-button";
 import {
   WORKSPACE_ROLE_LABELS,
@@ -69,7 +70,9 @@ export function WorkspacesHub({
           </span>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <ThemeToggle />
+
           <div className="flex items-center gap-2">
             {user.image ? (
               <Image
