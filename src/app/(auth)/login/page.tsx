@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth, signIn } from "@/lib/auth";
 import { GoogleSignInButton } from "@/features/auth/components/google-sign-in-button";
@@ -161,6 +162,24 @@ export default async function LoginPage({
               {errorMessage}
             </div>
           )}
+
+          <p className="mt-6 text-center text-[11px] text-gray-400">
+            By continuing, you agree to our{" "}
+            <Link
+              href="/terms"
+              className="font-medium text-gray-500 hover:text-[#4500A0] hover:underline"
+            >
+              Terms
+            </Link>{" "}
+            and{" "}
+            <Link
+              href="/privacy"
+              className="font-medium text-gray-500 hover:text-[#4500A0] hover:underline"
+            >
+              Privacy Policy
+            </Link>
+            .
+          </p>
         </div>
       </section>
     </main>
