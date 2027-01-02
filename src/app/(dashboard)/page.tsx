@@ -1,13 +1,13 @@
-import { redirect } from "next/navigation";
 import { auth, signOut } from "@/lib/auth";
 import { getUserWorkspaces } from "@/features/workspaces/queries";
 import { WorkspacesHub } from "@/features/workspaces/components/workspaces-hub";
+import { LandingPage } from "@/components/marketing/landing-page";
 
-export default async function OrganizationsHubPage() {
+export default async function HomePage() {
   const session = await auth();
   const userId = session?.user?.id;
   if (!session?.user || !userId) {
-    redirect("/login");
+    return <LandingPage />;
   }
 
   const workspaces = await getUserWorkspaces(userId);

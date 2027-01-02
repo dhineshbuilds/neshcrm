@@ -13,7 +13,7 @@ export default function TermsOfServicePage() {
     <div className="min-h-screen bg-[#F8F9FC] text-[#111827] flex flex-col">
       <header className="border-b border-gray-200/80 bg-white/90 backdrop-blur-sm">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-4">
-          <Link href="/login" className="hover:opacity-90 transition-opacity">
+          <Link href="/" className="hover:opacity-90 transition-opacity">
             <NeshLogo size={28} />
           </Link>
           <div className="flex items-center gap-4 text-sm font-medium">
